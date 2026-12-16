@@ -99,6 +99,9 @@
   }
 
   const sb = K.client(true);
+  const recoveryPage = new URLSearchParams(location.search).get('recovery') === '1';
+  let recoveryUserId = null;
+  let recoveryEmail = '';
   let user = null;
   let refreshTimer = null;
   let editOpen = false;
@@ -106,13 +109,14 @@
   // ---------- Opstart og routing ----------
 
   async function init() {
-    const { data } = await sb.auth.getSession();
-    user = data.session ? data.session.user : null;
-    sb.auth.onAuthStateChange((_evt, session) => {
+    sb.auth.onAuthStateChange((event, session) => {
       const before = user ? user.id : null;
       user = session ? session.user : null;
-      if ((user ? user.id : null) !== before) route();
+      if (event === 'PASSWORD_RECOVERY' && recoveryPage && user) recoveryUserId = user.id;
+      if (event === 'PASSWORD_RECOVERY' || (user ? user.id : null) !== before) route();
     });
+    const { data } = await sb.auth.getSession();
+    user = data.session ? data.session.user : null;
     K.$('#logout').addEventListener('click', async () => {
       await sb.auth.signOut({ scope: 'local' });
       location.hash = '';
@@ -136,6 +140,11 @@
     K.gmailAccount = (user && user.user_metadata && user.user_metadata.gmail_account) || '';
     window.scrollTo(0, 0);
 
+    if (recoveryPage) {
+      bar.hidden = true;
+      return viewResetPassword();
+    }
+    if (!user && location.hash === '#/glemt-kode') return viewForgotPassword();
     if (!user) return viewWelcome();
     const h = location.hash;
     if (h === '#/ny') return viewCreate();
@@ -195,6 +204,7 @@
               <input type="password" name="password" autocomplete="current-password" required></label>
             <p class="form-error" hidden></p>
             <button class="btn btn-primary btn-big" type="submit">Log ind</button>
+            <a class="btn" href="#/glemt-kode">Glemt kode?</a>
             <p class="login-note">Er du inviteret til en afstemning, skal du ikke logge ind. Brug linket, du har fået.</p>
           </form>
         </div>
@@ -206,6 +216,9 @@
       </ol>`;
 
     const form = K.$('#login');
+    K.$('a[href="#/glemt-kode"]', form).addEventListener('click', () => {
+      recoveryEmail = form.elements.email.value.trim();
+    });
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const err = K.$('.form-error', form);
@@ -224,6 +237,93 @@
         btn.textContent = 'Log ind';
       }
       // Ved succes kalder onAuthStateChange route()
+    });
+  }
+
+  function viewForgotPassword() {
+    document.title = 'Glemt kode – Kandu';
+    app.innerHTML = `
+      <form class="login panel stack-sm" id="forgot-password">
+        <h1>Glemt kode?</h1>
+        <p>Indtast din e-mailadresse for at få et link til at vælge en ny kode.</p>
+        <label class="field"><span class="field-label">E-mail</span>
+          <input type="email" name="email" autocomplete="username" required></label>
+        <p class="form-error" role="alert" hidden></p>
+        <p role="status" hidden></p>
+        <button class="btn btn-primary" type="submit">Send nulstillingslink</button>
+        <a class="btn" href="#/">Tilbage til login</a>
+      </form>`;
+    const form = K.$('#forgot-password');
+    form.elements.email.value = recoveryEmail;
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const email = form.elements.email.value.trim();
+      const button = K.$('button[type=submit]', form);
+      const feedback = K.$('[role=status]', form);
+      const errorBox = K.$('.form-error', form);
+      button.disabled = true;
+      feedback.hidden = true;
+      errorBox.hidden = true;
+      const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: K.pageUrl('index.html', { recovery: '1' }) });
+      if (error && !['user_not_found', 'email_address_not_authorized'].includes(error.code)) {
+        errorBox.textContent = error.status === 429
+          ? 'Vent lidt, før du beder om et nyt link.'
+          : 'Nulstillingslinket kunne ikke sendes. Prøv igen senere.';
+        errorBox.hidden = false;
+        button.disabled = false;
+        return;
+      }
+      feedback.textContent = 'Hvis e-mailadressen er registreret, får du et nulstillingslink. Tjek også spam.';
+      feedback.hidden = false;
+    });
+  }
+
+  function viewResetPassword() {
+    document.title = 'Vælg ny kode – Kandu';
+    const requestUrl = K.pageUrl('index.html') + '#/glemt-kode';
+    if (!user || recoveryUserId !== user.id) {
+      app.innerHTML = `<section class="login panel stack-sm">
+        <h1>Linket kan ikke bruges</h1>
+        <p>Bed om et nyt nulstillingslink, og åbn det fra mailen.</p>
+        <a class="btn btn-primary" href="${esc(requestUrl)}">Bed om et nyt link</a>
+      </section>`;
+      return;
+    }
+    app.innerHTML = `
+      <form class="login panel stack-sm" id="reset-password">
+        <h1>Vælg en ny kode</h1>
+        <label class="field"><span class="field-label">Ny kode</span>
+          <input type="password" name="password" autocomplete="new-password" minlength="8" required></label>
+        <label class="field"><span class="field-label">Gentag ny kode</span>
+          <input type="password" name="confirmation" autocomplete="new-password" required></label>
+        <p class="form-error" role="alert" hidden></p>
+        <button class="btn btn-primary" type="submit">Gem ny kode</button>
+      </form>`;
+    const form = K.$('#reset-password');
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const password = form.elements.password.value;
+      const errorBox = K.$('.form-error', form);
+      if (password !== form.elements.confirmation.value) {
+        errorBox.textContent = 'De to koder skal være ens.';
+        errorBox.hidden = false;
+        return;
+      }
+      const button = K.$('button[type=submit]', form);
+      button.disabled = true;
+      errorBox.hidden = true;
+      const { error } = await sb.auth.updateUser({ password });
+      if (error) {
+        errorBox.textContent = error.code === 'same_password'
+          ? 'Vælg en anden kode end din nuværende kode.'
+          : error.code === 'weak_password'
+            ? 'Vælg en stærkere kode.'
+            : 'Koden kunne ikke gemmes. Prøv igen, eller bed om et nyt nulstillingslink.';
+        errorBox.hidden = false;
+        button.disabled = false;
+        return;
+      }
+      location.replace(K.pageUrl('index.html'));
     });
   }
 

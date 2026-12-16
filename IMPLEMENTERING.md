@@ -48,7 +48,11 @@ Overskriftsfonten (Bricolage Grotesque) hentes fra Google Fonts.
 1. Brug email og kode for en eksisterende bruger i projektet.
 2. Skal der oprettes en bruger, vælg **Authentication → Users → Add user → Create new user**.
    Skriv email og kode, og sæt flueben i **Auto Confirm User**. Der sendes ingen mails.
-3. Glemt kode nulstilles samme sted. En nulstilling gælder også de andre apps, hvor kontoen bruges.
+3. **Glemt kode?** på Kandus login sender et nulstillingslink via Supabase Auth. En nulstilling
+   gælder også de andre apps, hvor kontoen bruges.
+4. Tilføj den publicerede adresse med `index.html?recovery=1` under **Authentication → URL Configuration → Redirect URLs**.
+   For denne installation er det `https://rasmus0705-star.github.io/kandu/index.html?recovery=1`.
+   Supabases standard-mailtjeneste sender kun til medlemmer af projektets organisation. Brug egen SMTP til andre oprettere.
 
 Tjek også, om projektet tillader, at nye brugere opretter sig selv (Authentication → Sign In / Providers,
 "Allow new users to sign up"). Står den til, kan fremmede i princippet oprette en konto og lave
@@ -122,7 +126,7 @@ Laver du nye VAPID-nøgler senere, holder de gamle abonnementer op med at virke.
 - Når datoen er valgt, afviser `kandu_join` og `kandu_answer` nye svar. Opretteren kan genåbne.
 
 ### Mails
-Der sendes ingen mails fra systemet. Alle mailknapper åbner en færdig mail i opretterens egen mail:
+Mails om afstemninger sendes fra opretterens egen mail. Mailknapperne åbner en færdig mail:
 - **Åbn i Gmail**: `mail.google.com/mail/?view=cm&bcc=…&su=…&body=…`
 - **Åbn i mailprogram**: `mailto:?bcc=…&subject=…&body=…` (Gmail-appen på telefonen, Outlook, Apple Mail)
 - **Kopiér link / Kopiér tekst / Kopiér adresser**
