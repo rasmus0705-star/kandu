@@ -125,19 +125,12 @@ Laver du nye VAPID-nøgler senere, holder de gamle abonnementer op med at virke.
   - `kandu_answer(id, deltager, svar, kommentar)` – gemmer eller retter et svar.
 - Når datoen er valgt, afviser `kandu_join` og `kandu_answer` nye svar. Opretteren kan genåbne.
 
-### Mails
-Mails om afstemninger sendes fra opretterens egen mail. Mailknapperne åbner en færdig mail:
-- **Åbn i Gmail** kopierer den formaterede mail og åbner en kladde med BCC og emne. Indsæt mailen i skrivefeltet. Linket vises som **Svar på afstemningen** eller **Tilføj til din kalender**. Hvis browseren afviser formateret kopiering, åbnes kladden med en almindelig tekstadresse.
-- **Åbn i mailprogram**: `mailto:?bcc=…&subject=…&body=…` (Gmail-appen på telefonen, Outlook, Apple Mail)
-- **Kopiér link** kopierer det klikbare link alene. I felter, der kun understøtter almindelig tekst, indsættes den korte webadresse. Under **Mere** kan du også kopiere webadressen, den formaterede mail, teksten eller modtagernes adresser.
+### Del links
+1. Klik på **Kopiér svarlink** under **Invitér deltagere**. Indsæt linket i en mail eller besked til deltagerne. Linkteksten er **Svar på afstemningen**.
+2. Brug det samme svarlink igen, hvis du vil minde nogen om at svare. Se **Mangler svar** for at finde dem.
+3. Når en dato er valgt, klik på **Kopiér kalenderlink** og del det med deltagerne. Linkteksten er **Tilføj til din kalender**.
 
-Modtagerne står altid i BCC. Mailtekster rettes i `K.mails` i `js/kandu.js`.
-
-| Hvornår | Hvem | Link i mailen |
-|---|---|---|
-| Invitation | alle med email | `?s=…` |
-| Påmindelse | kun dem der mangler | `?s=…` |
-| Datoen er valgt | alle med email | `?k=…` |
+I felter til almindelig tekst indsættes den korte webadresse. Hvis browseren afviser kopiering, vises adressen til manuel kopiering.
 
 Kandu afkoder de korte links, før login indlæses. De oprindelige links med `svar.html?id=…` og `kalender.html?id=…` kan stadig bruges.
 
@@ -193,12 +186,9 @@ Der sendes **kun** besked i to tilfælde, og hver kun én gang pr. afstemning:
 - **Genbrug deltagerliste:** Under Ny afstemning → Deltagere vælger man en tidligere afstemning og henter
   dens deltagere med emails. Navne, der allerede står på listen, springes over.
 - **Kopiér afstemning:** Kopierer titel, sted, beskrivelse og deltagere. Vælg nye datoer og eventuelt en ny svarfrist.
-- **Påmind én deltager:** Under **Mangler svar** kan opretteren åbne en mail til den enkelte deltager.
-- **Afsendernavn:** Under Indstillinger → Konto. Hvis det er udfyldt, vises navnet på deltagerlinket og i mailteksterne.
+- **Afsendernavn:** Under Indstillinger → Konto. Hvis det er udfyldt, vises navnet for deltagerne, når de åbner svarlinket.
 - **Ingen af datoerne passer:** Knap på deltagersiden. Den sætter alle datoer til Kan ikke og flytter
   markøren til kommentarfeltet. Opretteren ser "Kan ingen af datoerne" under navnet i svaroversigten.
-- **Gmail-konto:** Under Indstillinger. Gemmes på brugeren (`user_metadata.gmail_account`), så den følger med
-  på alle enheder. "Åbn i Gmail" bruger så `authuser=<konto>`.
 
 ---
 
@@ -206,11 +196,7 @@ Der sendes **kun** besked i to tilfælde, og hver kun én gang pr. afstemning:
 - **Deltagere vælger deres navn.** Alle med linket kan svare for et navn på listen. Det er
   tillidsbaseret som Doodle. Telefonen husker valget, så man kan rette sit svar senere.
 - Datoer uden valg tæller som "kan ikke".
-- **Gmail-knappen** åbner den konto, der er valgt under Indstillinger. Er der ikke valgt nogen, bruges
-  browserens standardkonto. På telefonen er "Åbn i mailprogram" ofte bedst.
 - **Push på iPhone** virker kun i appen fra hjemmeskærmen (iOS 16.4+), ikke i Safari.
-- Ved rigtig mange modtagere (over ca. 50) kan nogle mailprogrammer ikke tage et så langt link.
-  Brug da "Kopiér adresser".
 - `.ics` hentes som fil. På iPhone trykker man på filen bagefter. Hvis det driller, kan en lille
   Supabase Edge Function senere servere filen direkte.
 - Højst 40 datoer og 200 deltagere pr. afstemning.
@@ -225,12 +211,12 @@ Der sendes **kun** besked i to tilfælde, og hver kun én gang pr. afstemning:
 - [ ] Forkert kode giver "Forkert email eller kode."
 - [ ] Opret med titel, sted, svarfrist, 4 datoer (én uden tid) og deltagere indsat i blandet format
       (`Bo, bo@x.dk`, `Karin Hansen <karin@x.dk>`, `Ole`, `hanne@x.dk`, flere på én linje adskilt af komma).
-- [ ] "Send invitation": Gmail-link med alle emails i BCC og svarlinket i teksten. "Kopiér link" kopierer svarlinket.
+- [ ] **Kopiér svarlink** indsætter **Svar på afstemningen** som klikbart link i en formateret mail.
 - [ ] Deltager på mobil: vælg navn, Kan/Måske/Kan ikke, kommentar, gem. Navnet huskes ved genbesøg, svaret kan rettes.
 - [ ] Deltager uden for listen skriver sig på. Et eksisterende navn genbruges.
-- [ ] Opretteren ser "x af y har svaret", hvem der mangler, påmindelse kun til de manglende, og datoerne rangeret efter flest kan.
+- [ ] Opretteren ser, hvor mange der har svaret, hvem der mangler, og datoerne rangeret efter flest kan.
 - [ ] Rediger: tilføj/fjern dato, ret navn/email, tilføj deltagere (dubletter springes over), slet svar, fjern deltager.
-- [ ] Vælg dato: invitation skjules, deltagere kan ikke længere svare, mail med kalenderlink til alle.
+- [ ] Vælg dato: invitationen erstattes af **Kopiér kalenderlink**, og afstemningen lukker for svar.
 - [ ] `kalender.html`: Google-, Outlook- og .ics-links med korrekt tid (19.00 dansk vintertid = 18.00Z).
 - [ ] Genåbn afstemning.
 - [ ] En anden bruger ser ikke afstemningen og kan ikke åbne den.
@@ -253,5 +239,4 @@ tjekker VAPID-signaturen og dekrypterer med referenceimplementeringen `http_ece`
 - [ ] iPhone i Safari: Indstillinger henviser til appen.
 - [ ] Genbrug deltagerliste henter navne og emails uden dubletter.
 - [ ] "Ingen af datoerne passer" sætter alle til Kan ikke. Opretteren ser "Kan ingen af datoerne".
-- [ ] Valgt Gmail-konto bruges i "Åbn i Gmail" (`authuser=`).
 - [ ] **Rigtig telefon:** prøvebesked på iPhone (app) og Android. Det kan ikke testes uden de rigtige push-tjenester.

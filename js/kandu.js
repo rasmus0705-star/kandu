@@ -93,22 +93,27 @@
     toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
   };
 
-  K.copy = async function (text, okMsg) {
+  async function copyAddress(text) {
     try {
       await navigator.clipboard.writeText(text);
-    } catch (e) {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.setAttribute('readonly', '');
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      try { document.execCommand('copy'); } catch (e2) { /* ignorer */ }
-      ta.remove();
+      return true;
+    } catch {
+      const field = document.createElement('textarea');
+      field.value = text;
+      field.readOnly = true;
+      field.style.position = 'fixed';
+      field.style.opacity = '0';
+      document.body.appendChild(field);
+      field.select();
+      try {
+        return document.execCommand('copy');
+      } catch {
+        return false;
+      } finally {
+        field.remove();
+      }
     }
-    K.toast(okMsg || 'Kopieret');
-  };
+  }
 
   // ---------- Datoer og tider ----------------------------------------
 
@@ -256,154 +261,19 @@
     return K.pageUrl(page, { id });
   };
 
-  // Gmail-konto valgt under Indstillinger (tom = browserens standardkonto)
-  K.gmailAccount = '';
-
-  K.gmailUrl = function ({ bcc, subject, body }) {
-    const q = new URLSearchParams();
-    if (K.gmailAccount) q.set('authuser', K.gmailAccount);
-    q.set('view', 'cm');
-    q.set('fs', '1');
-    if (bcc && bcc.length) q.set('bcc', bcc.join(','));
-    q.set('su', subject || '');
-    q.set('body', body || '');
-    return 'https://mail.google.com/mail/?' + q.toString();
-  };
-
-  K.mailtoUrl = function ({ bcc, subject, body }) {
-    const parts = [];
-    if (bcc && bcc.length) parts.push('bcc=' + bcc.map(encodeURIComponent).join(','));
-    parts.push('subject=' + encodeURIComponent(subject || ''));
-    parts.push('body=' + encodeURIComponent(body || ''));
-    return 'mailto:?' + parts.join('&');
-  };
-
-  // ---------- Mailtekster ---------------------------------------------
-
-  const mailSignoff = (poll) => poll.sender_name ? 'Hilsen ' + poll.sender_name : 'Hilsen';
-
-  K.mails = {
-    invite(poll) {
-      const lines = ['Hej', '', 'Jeg prøver at finde en dato til ' + poll.title + (poll.location ? ' (' + poll.location + ')' : '') + '.', ''];
-      lines.push('Tryk på linket, find dit navn og sæt kryds ved de datoer, du kan:');
-      lines.push(K.answerLink(poll.id), '');
-      if (poll.deadline) lines.push('Svar gerne senest ' + K.fmtDayLong(poll.deadline).toLowerCase() + '.', '');
-      lines.push(mailSignoff(poll));
-      return { subject: 'Hvornår kan du? ' + poll.title, body: lines.join('\n') };
-    },
-    reminder(poll) {
-      const lines = ['Hej', '', 'Jeg mangler stadig dit svar til ' + poll.title + '. Det tager kun et øjeblik:', K.answerLink(poll.id), ''];
-      if (poll.deadline) lines.push('Fristen er ' + K.fmtDayLong(poll.deadline).toLowerCase() + '.', '');
-      lines.push(mailSignoff(poll));
-      return { subject: 'Påmindelse: Hvornår kan du? ' + poll.title, body: lines.join('\n') };
-    },
-    final(poll, opt) {
-      const lines = ['Hej', '', 'Tak for jeres svar. Datoen til ' + poll.title + ' er fundet:', '', K.fmtOption(opt, true)];
-      if (poll.location) lines.push(poll.location);
-      lines.push('', 'Tilføj den til din kalender:', K.calendarLink(poll.id), '', mailSignoff(poll));
-      return { subject: poll.title + ': ' + K.fmtDayLong(opt.day).toLowerCase() + (opt.start_time ? ' ' + K.fmtTime(opt) : ''), body: lines.join('\n') };
-    },
-  };
-
-  // Mailpanel med knapper. recipients: [{name, email}]. link: det der kopieres med "Kopiér link".
-  function copyFormattedLink(body, link, linkText) {
-    const url = new URL(link);
-    if (!['https:', 'http:'].includes(url.protocol)) throw new Error('Invalid mail link');
-    const anchor = `<a href="${K.esc(url.href)}">${K.esc(linkText)}</a>`;
-    const html = body.split(link).map((part) => K.esc(part).replace(/\n/g, '<br>')).join(anchor);
-    return navigator.clipboard.write([new ClipboardItem({
-      'text/html': new Blob([`<div>${html}</div>`], { type: 'text/html' }),
-      'text/plain': new Blob([body], { type: 'text/plain' }),
-    })]);
-  }
-
-  K.mailPanel = function ({ recipients, subject, body, link, linkLabel, linkText = 'Svar på afstemningen', note }) {
-    const withMail = recipients.filter((r) => r.email);
-    const without = recipients.filter((r) => !r.email);
-    const bcc = withMail.map((r) => r.email);
-    const richClipboard = typeof navigator.clipboard?.write === 'function' && typeof ClipboardItem === 'function';
-    const el = K.html(`
-      <div class="mailpanel">
-        ${note ? `<p class="mailpanel-note">${K.esc(note)}</p>` : ''}
-        <div class="btnrow">
-          <a class="btn btn-primary" target="_blank" rel="noopener" data-act="gmail">Åbn i Gmail</a>
-          <a class="btn" data-act="mailto">Åbn i mailprogram</a>
-          <button type="button" class="btn" data-act="link">${K.esc(linkLabel || 'Kopiér link')}</button>
-        </div>
-        ${richClipboard ? `<p class="mailpanel-note small">I Gmail indsætter du mailteksten i skrivefeltet med Ctrl+V eller Cmd+V.</p>
-        <p class="small" role="status" data-mail-feedback hidden></p>
-        <a class="btn btn-sm" target="_blank" rel="noopener" data-open-draft hidden>Åbn Gmail-kladden</a>` : ''}
-        <details class="mail-more">
-          <summary class="btn btn-sm btn-quiet">Mere</summary>
-          <div class="btnrow">
-            <button type="button" class="btn btn-sm" data-act="text">Kopiér tekst</button>
-            ${richClipboard ? '<button type="button" class="btn btn-sm" data-act="rich">Kopiér mail med klikbart link</button><button type="button" class="btn btn-sm" data-act="url">Kopiér webadresse</button>' : ''}
-            ${bcc.length ? '<button type="button" class="btn btn-sm" data-act="emails">Kopiér adresser</button>' : ''}
-          </div>
-        </details>
-        <p class="mailpanel-to">${bcc.length
-          ? 'Sendes som BCC til ' + bcc.length + (bcc.length === 1 ? ' person' : ' personer') + '.'
-          : 'Ingen deltagere har en email. Send linket på anden måde.'}
-          ${without.length ? '<br>Uden email: ' + K.esc(without.map((r) => r.name).join(', ')) + '. Send dem linket selv.' : ''}</p>
-      </div>`);
-    const gmail = K.$('[data-act=gmail]', el);
-    gmail.href = K.gmailUrl({ bcc, subject, body });
-    const copyLink = K.$('[data-act=link]', el);
-    if (richClipboard) {
-      const feedback = K.$('[data-mail-feedback]', el);
-      const openDraft = K.$('[data-open-draft]', el);
-      const showFeedback = (message) => {
-        feedback.textContent = message;
-        feedback.hidden = false;
-      };
-      gmail.addEventListener('click', async (event) => {
-        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.defaultPrevented) return;
-        event.preventDefault();
-        if (gmail.getAttribute('aria-busy') === 'true') return;
-        gmail.setAttribute('aria-busy', 'true');
-        let draftUrl = gmail.href;
-        try {
-          await copyFormattedLink(body, link, linkText);
-          draftUrl = K.gmailUrl({ bcc, subject });
-          showFeedback('Mailen er kopieret. Klik i skrivefeltet i Gmail, og indsæt teksten.');
-        } catch {
-          showFeedback('Kandu kunne ikke kopiere den formaterede mail. Gmail-kladden bruger den synlige adresse.');
-        } finally {
-          gmail.removeAttribute('aria-busy');
-        }
-        openDraft.href = draftUrl;
-        const draft = window.open('about:blank', '_blank');
-        openDraft.hidden = Boolean(draft);
-        if (draft) {
-          draft.opener = null;
-          draft.location.replace(draftUrl);
-        }
-      });
-      K.$('[data-act=rich]', el).addEventListener('click', async () => {
-        try {
-          await copyFormattedLink(body, link, linkText);
-          showFeedback('Mailen er kopieret. Indsæt den i dit mailprogram med Ctrl+V eller Cmd+V.');
-        } catch {
-          showFeedback('Kandu kunne ikke kopiere den formaterede mail. Du kan stadig vælge Kopiér tekst.');
-        }
-      });
-      K.$('[data-act=url]', el).addEventListener('click', () => K.copy(link, 'Webadressen er kopieret'));
-      copyLink.addEventListener('click', async () => {
-        try {
-          await copyFormattedLink(link, link, linkText);
-          K.toast(`Linket «${linkText}» er kopieret`);
-        } catch {
-          await K.copy(link, 'Webadressen er kopieret');
-        }
-      });
-    } else {
-      copyLink.addEventListener('click', () => K.copy(link, 'Webadressen er kopieret'));
+  K.copyShareLink = async function (url, label) {
+    if (typeof navigator.clipboard?.write === 'function' && typeof ClipboardItem === 'function') {
+      try {
+        await navigator.clipboard.write([new ClipboardItem({
+          'text/html': new Blob([`<a href="${K.esc(url)}">${K.esc(label)}</a>`], { type: 'text/html' }),
+          'text/plain': new Blob([url], { type: 'text/plain' }),
+        })]);
+        return 'formatted';
+      } catch {
+        // Nogle browsere tillader kun almindelig tekst på udklipsholderen.
+      }
     }
-    K.$('[data-act=mailto]', el).href = K.mailtoUrl({ bcc, subject, body });
-    K.$('[data-act=text]', el).addEventListener('click', () => K.copy(subject + '\n\n' + body, 'Teksten er kopieret'));
-    const em = K.$('[data-act=emails]', el);
-    if (em) em.addEventListener('click', () => K.copy(bcc.join(', '), 'Adresserne er kopieret'));
-    return el;
+    return await copyAddress(url) ? 'address' : null;
   };
 
   // ---------- Kalender -------------------------------------------------

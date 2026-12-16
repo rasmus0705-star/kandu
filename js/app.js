@@ -162,7 +162,6 @@
     const bar = K.$('#topbar-user');
     bar.hidden = !user;
     if (user) K.$('#user-email').textContent = user.email || '';
-    K.gmailAccount = (user && user.user_metadata && user.user_metadata.gmail_account) || '';
     window.scrollTo(0, 0);
 
     if (recoveryPage) {
@@ -239,7 +238,7 @@
       </section>
       <ol class="steps">
         <li><span class="n">1</span><h3>Foreslå datoer</h3><p>Skriv de datoer, der passer, og hvem der skal med.</p></li>
-        <li><span class="n">2</span><h3>Send ét link</h3><p>Invitationen går fra din egen mail. Deltagerne skal ikke oprette noget.</p></li>
+        <li><span class="n">2</span><h3>Del svarlinket</h3><p>Kopiér linket, og indsæt det i en mail eller besked. Deltagerne svarer uden login.</p></li>
         <li><span class="n">3</span><h3>Se hvem der kan</h3><p>Svarene kommer ind med det samme. Vælg datoen, og send den med et kalenderlink.</p></li>
       </ol>`;
 
@@ -442,7 +441,7 @@
           <h3>Konto</h3>
           <label class="field"><span class="field-label">Afsendernavn</span>
             <input type="text" name="sender" maxlength="60" autocomplete="name" value="${esc(user.user_metadata?.kandu_sender_name || '')}">
-            <span class="field-hint">Valgfrit. Navnet vises til deltagere med dit svarlink og i dine mails.</span>
+            <span class="field-hint">Valgfrit. Navnet vises til deltagere, når de åbner dit svarlink.</span>
           </label>
           <div class="btnrow"><button class="btn btn-primary" type="submit">Gem navn</button>
             <a class="btn" href="#/skift-kode">Skift kode</a></div>
@@ -452,13 +451,6 @@
           <p class="muted small" style="margin:4px 0 12px">Du får kun besked, når alle har svaret, eller når svarfristen er overskredet, og nogen mangler.</p>
           <div data-push><p class="muted small">Tjekker …</p></div>
         </div>` : ''}
-        <form class="edit-block" data-gmail novalidate>
-          <h3>Gmail-konto</h3>
-          <label class="field" style="margin-top:10px"><span class="field-label">Konto der åbnes, når du trykker "Åbn i Gmail"</span>
-            <input type="email" name="gmail" value="${esc(K.gmailAccount)}" placeholder="dig@gmail.com" autocomplete="email"></label>
-          <span class="field-hint">Lad feltet være tomt for at bruge den konto, der er standard i browseren.</span>
-          <div style="margin-top:12px"><button class="btn btn-primary" type="submit">Gem Gmail-konto</button></div>
-        </form>
       </details>`;
   }
 
@@ -480,15 +472,6 @@
       K.toast(name ? 'Afsendernavnet er gemt' : 'Afsendernavnet er fjernet');
     });
 
-    K.$('[data-gmail]', details).addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const val = e.target.gmail.value.trim().toLowerCase();
-      if (val && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) return K.toast('Skriv en gyldig emailadresse', 'error');
-      const { error } = await sb.auth.updateUser({ data: { gmail_account: val } });
-      if (error) return K.toast(K.errMsg(error), 'error');
-      K.gmailAccount = val;
-      K.toast(val ? 'Gmail-kontoen er gemt' : 'Browserens standardkonto bruges');
-    });
   }
 
   const withTimeout = (promise, ms) => Promise.race([promise, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
@@ -883,6 +866,38 @@
     return poll.options.find((o) => o.id === poll.final_option_id) || null;
   }
 
+  function shareControls({ url, label, buttonText, instructions }) {
+    const controls = K.html(`
+      <div class="share-controls stack-sm">
+        <p class="muted">${esc(instructions)}</p>
+        <div><button type="button" class="btn btn-primary">${esc(buttonText)}</button></div>
+        <p class="small" role="status" hidden></p>
+        <label class="field" hidden><span class="field-label">Markér og kopiér webadressen</span>
+          <input type="text" readonly value="${esc(url)}">
+        </label>
+      </div>`);
+    const button = K.$('button', controls);
+    const feedback = K.$('[role=status]', controls);
+    const fallback = K.$('label', controls);
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      const copied = await K.copyShareLink(url, label);
+      button.disabled = false;
+      fallback.hidden = Boolean(copied);
+      feedback.hidden = false;
+      feedback.textContent = copied === 'formatted'
+        ? `«${label}» er kopieret. Indsæt linket i din mail eller besked.`
+        : copied ? 'Den korte webadresse er kopieret. Indsæt den i din mail eller besked.'
+          : 'Kandu kunne ikke kopiere linket. Du kan kopiere adressen herunder.';
+      if (!copied) {
+        const address = K.$('input', fallback);
+        address.focus();
+        address.select();
+      }
+    });
+    return controls;
+  }
+
   function renderLive(poll) {
     const live = K.$('#live');
     const t = K.tally(poll);
@@ -898,16 +913,15 @@
           <p class="final-tag">Datoen er valgt</p>
           ${K.finalDateHtml(fin)}
           ${poll.location ? `<p class="where">${esc(poll.location)}</p>` : ''}
-          <h3 style="margin-top:20px">Send datoen til deltagerne</h3>
-          <div data-mail></div>
+          <h3>Del den valgte dato</h3>
+          <div data-share></div>
           <div class="btnrow" style="margin-top:14px"><button type="button" class="btn btn-sm btn-quiet" data-reopen>Genåbn afstemningen</button></div>
         </section>`);
-      const m = K.mails.final(poll, fin);
-      K.$('[data-mail]', statusPanel).replaceWith(K.mailPanel({
-        recipients: poll.participants, subject: m.subject, body: m.body,
-        link: K.calendarLink(poll.id), linkLabel: 'Kopiér kalenderlink',
-        linkText: 'Tilføj til din kalender',
-        note: 'Mailen har ét link, hvor de kan lægge datoen i deres kalender.',
+      K.$('[data-share]', statusPanel).replaceWith(shareControls({
+        url: K.calendarLink(poll.id),
+        label: 'Tilføj til din kalender',
+        buttonText: 'Kopiér kalenderlink',
+        instructions: 'Kopiér linket, og sæt det ind i din mail eller besked. Deltagerne kan åbne linket og gemme datoen i deres egen kalender.',
       }));
       K.$('[data-reopen]', statusPanel).addEventListener('click', async () => {
         if (!confirm('Genåbn afstemningen? Deltagerne kan så svare igen, og den valgte dato fjernes.')) return;
@@ -925,31 +939,12 @@
             <p class="status-big">${answered === n ? 'Alle har svaret' : `${answered} af ${n} har svaret`}</p>
             <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${answered}"><span style="width:${pct}%"></span></div>
             ${late ? `<p class="late">Svarfristen er overskredet.</p>` : ''}
-            ${t.missing.length ? `<p class="missing"><strong>Mangler svar</strong></p>
-              <ul class="reminder-list">${t.missing.map((p) => `<li><span>${esc(p.name)}</span>
-                ${p.email ? `<button type="button" class="btn btn-sm" data-remind="${p.id}" aria-expanded="false" aria-label="Påmind ${esc(p.name)}">Påmind</button>` : ''}
-              </li>`).join('')}</ul>
-              ${t.missing.some((p) => p.email) ? '<button type="button" class="btn" data-remind="all" aria-expanded="false">Påmind dem der mangler</button>' : ''}
-              <div data-remind-panel hidden></div>` : ''}`
+            ${t.missing.length ? `<p class="missing">Mangler svar: <strong>${esc(t.missing.map((p) => p.name).join(', '))}</strong></p>
+              ${answered || late ? '<p class="small muted">Kopiér svarlinket igen, hvis du vil minde dem om at svare.</p>' : ''}` : ''
+            }`
           : `<p class="status-big">Ingen deltagere på listen</p>
              <p class="muted" style="margin-top:6px">Tilføj dem under Rediger, eller send linket. Folk kan selv skrive sig på.</p>`}
         </section>`);
-      const buttons = K.$$('[data-remind]', statusPanel);
-      if (buttons.length) {
-        const holder = K.$('[data-remind-panel]', statusPanel);
-        const m = K.mails.reminder(poll);
-        buttons.forEach((button) => button.addEventListener('click', () => {
-          const opening = button.getAttribute('aria-expanded') === 'false';
-          buttons.forEach((b) => b.setAttribute('aria-expanded', String(opening && b === button)));
-          holder.hidden = !opening;
-          if (!opening) return;
-          const remindAll = button.dataset.remind === 'all';
-          const recipients = remindAll ? t.missing : t.missing.filter((p) => p.id === button.dataset.remind);
-          if (remindAll) button.after(holder);
-          else button.parentElement.appendChild(holder);
-          holder.replaceChildren(K.mailPanel({ recipients, subject: m.subject, body: m.body, link: K.answerLink(poll.id) }));
-        }));
-      }
     }
 
     // Datoer rangeret
@@ -991,25 +986,23 @@
         <p class="legend"><span><i class="l-yes"></i>Kan</span><span><i class="l-maybe"></i>Måske</span><span><i class="l-none"></i>Mangler svar</span></p>
       </section>`);
 
-    // Bevar åben påmindelse ved opdatering
-    const activeReminder = K.$('[data-remind][aria-expanded=true]', live)?.dataset.remind;
     const scrollLeft = K.$('.matrix-wrap', live)?.scrollLeft || 0;
     live.replaceChildren(statusPanel, rankPanel, matrixPanel);
     K.$('.matrix-wrap', matrixPanel).scrollLeft = scrollLeft;
-    K.$$('[data-remind]', live).find((b) => b.dataset.remind === activeReminder)?.click();
   }
 
   function renderInvite(poll) {
     const box = K.$('#invite');
     if (poll.final_option_id) { box.hidden = true; return; }
     box.hidden = false;
-    const m = K.mails.invite(poll);
-    const wasExpanded = K.$('.mail-more', box)?.open;
-    box.replaceChildren(K.html(`<div><h2>Send invitation</h2>
-      <p class="muted" style="margin-top:4px">Invitationen sendes fra din egen mail med ét link til afstemningen.</p></div>`));
-    const panel = K.mailPanel({ recipients: poll.participants, subject: m.subject, body: m.body, link: K.answerLink(poll.id) });
-    K.$('.mail-more', panel).open = Boolean(wasExpanded);
-    box.appendChild(panel);
+    if (box.dataset.pollId === poll.id) return;
+    box.dataset.pollId = poll.id;
+    box.replaceChildren(K.html('<h2>Invitér deltagere</h2>'), shareControls({
+      url: K.answerLink(poll.id),
+      label: 'Svar på afstemningen',
+      buttonText: 'Kopiér svarlink',
+      instructions: 'Kopiér linket, og sæt det ind i en mail eller besked til deltagerne. De åbner linket, vælger deres navn og svarer på datoerne.',
+    }));
   }
 
   // ---------- Rediger ----------

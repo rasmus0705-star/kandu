@@ -109,13 +109,13 @@
       const doneIcon = '<svg class="done" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.2 4.3L19 7"/></svg>';
       box.innerHTML = `
         <h2>Hvem er du?</h2>
-        <p class="muted" style="margin:4px 0 16px">Tryk på dit navn.</p>
+        <p class="muted" style="margin:4px 0 16px">${poll.participants.length ? 'Vælg dit navn for at se datoerne.' : 'Skriv dit navn for at svare på datoerne.'}</p>
         ${poll.participants.length
           ? `<div class="who">${poll.participants.map((x) => `<button type="button" data-pick="${x.id}">${esc(x.name)}${x.answered_at ? doneIcon + '<span class="sr">(har svaret)</span>' : ''}</button>`).join('')}</div>`
-          : '<p class="muted">Der er ingen navne på listen endnu. Skriv dit navn herunder.</p>'}
+          : ''}
         <form class="joinrow" id="join" novalidate>
           <input type="text" name="name" maxlength="60" placeholder="${poll.participants.length ? 'Står du ikke på listen? Skriv dit navn' : 'Dit fornavn'}" aria-label="Dit navn" autocomplete="given-name">
-          <button class="btn" type="submit">Tilføj</button>
+          <button class="btn" type="submit">Fortsæt</button>
         </form>`;
       K.$$('[data-pick]', box).forEach((b) => b.addEventListener('click', () => pick(b.dataset.pick)));
       K.$('#join', box).addEventListener('submit', join);
@@ -131,7 +131,7 @@
         <h2>Hej ${esc(p.name)}</h2>
         <button type="button" class="btn btn-sm btn-quiet" data-switch>Ikke ${esc(p.name)}? Skift</button>
       </div>
-      <p class="muted" style="margin:4px 0 6px">${p.answered_at ? 'Du har svaret. Du kan rette dit svar herunder.' : 'Vælg Kan, Måske eller Kan ikke ved hver dato.'}</p>
+      <p class="muted" style="margin:4px 0 6px">${p.answered_at ? 'Du har svaret. Du kan rette dit svar herunder.' : 'Vælg Kan, Måske eller Kan ikke ved hver dato. Tryk Gem mit svar, når du er færdig.'}</p>
       <ul class="answers">${poll.options.map((o) => `
         <li>
           <div><div class="when">${esc(K.fmtDayLong(o.day))}</div>${o.start_time ? `<div class="time">${esc(K.fmtTime(o))}</div>` : ''}</div>

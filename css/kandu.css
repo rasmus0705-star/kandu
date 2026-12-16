@@ -267,13 +267,6 @@ textarea { resize: vertical; min-height: 96px; }
 .status-big { font: 700 1.5rem/1.2 var(--font-display); }
 .missing { color: var(--ink-2); }
 .missing strong { color: var(--ink); }
-.reminder-list { list-style: none; padding: 0; margin: 8px 0 12px; }
-.reminder-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 12px; padding: 5px 0; }
-.reminder-list li + li { border-top: 1px solid var(--line); }
-.reminder-list [data-remind-panel] { grid-column: 1 / -1; }
-.mail-more { margin-top: 6px; }
-.mail-more summary { width: fit-content; }
-.mail-more .btnrow { margin-top: 6px; }
 .final-time { display: block; white-space: nowrap; }
 .late { color: var(--danger); font-weight: 600; }
 
@@ -295,9 +288,8 @@ textarea { resize: vertical; min-height: 96px; }
 .rank .count { font-size: 0.9rem; color: var(--ink-2); text-align: right; }
 .rank .count strong { color: var(--ink); font-size: 1.05rem; }
 
-.mailpanel { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 16px; }
-.mailpanel-note { margin-bottom: 12px; color: var(--ink-2); }
-.mailpanel-to { margin-top: 10px; font-size: 0.85rem; color: var(--ink-3); }
+.share-controls { margin-top: 8px; max-width: 62ch; }
+.share-controls [role=status] { color: var(--ink-2); }
 
 details.edit > summary { cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; }
 details.edit > summary::-webkit-details-marker { display: none; }
