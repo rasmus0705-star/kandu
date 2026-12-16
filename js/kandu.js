@@ -231,8 +231,30 @@
     return u.toString();
   };
 
-  K.answerLink = (pollId) => K.pageUrl('svar.html', { id: pollId });
-  K.calendarLink = (pollId) => K.pageUrl('kalender.html', { id: pollId });
+  const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+  function shortPollLink(key, page, id) {
+    if (!UUID.test(id)) return K.pageUrl(page, { id });
+    const bytes = id.replace(/-/g, '').match(/../g).map((pair) => parseInt(pair, 16));
+    const token = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    return K.pageUrl('./', { [key]: token });
+  }
+
+  K.answerLink = (pollId) => shortPollLink('s', 'svar.html', pollId);
+  K.calendarLink = (pollId) => shortPollLink('k', 'kalender.html', pollId);
+
+  K.shortLinkTarget = function (search) {
+    const params = new URLSearchParams(search);
+    if (params.has('recovery') || params.has('code') || params.has('error')) return null;
+    const key = params.has('s') ? 's' : params.has('k') ? 'k' : null;
+    if (!key) return null;
+    const page = key === 's' ? 'svar.html' : 'kalender.html';
+    const token = params.get(key);
+    if (!/^[\w-]{21}[AQgw]$/.test(token) || (params.has('s') && params.has('k'))) return K.pageUrl(page);
+    const hex = Array.from(K.b64uToBytes(token), (byte) => byte.toString(16).padStart(2, '0')).join('');
+    const id = [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
+    return K.pageUrl(page, { id });
+  };
 
   // Gmail-konto valgt under Indstillinger (tom = browserens standardkonto)
   K.gmailAccount = '';

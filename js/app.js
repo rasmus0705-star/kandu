@@ -7,6 +7,12 @@
 (function () {
   'use strict';
 
+  const shortTarget = K.shortLinkTarget(location.search);
+  if (shortTarget) {
+    location.replace(shortTarget);
+    return;
+  }
+
   const app = K.$('#app');
   const esc = K.esc;
 

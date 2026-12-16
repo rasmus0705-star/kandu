@@ -135,9 +135,11 @@ Modtagerne står altid i BCC. Mailtekster rettes i `K.mails` i `js/kandu.js`.
 
 | Hvornår | Hvem | Link i mailen |
 |---|---|---|
-| Invitation | alle med email | `svar.html?id=…` |
-| Påmindelse | kun dem der mangler | `svar.html?id=…` |
-| Datoen er valgt | alle med email | `kalender.html?id=…` |
+| Invitation | alle med email | `?s=…` |
+| Påmindelse | kun dem der mangler | `?s=…` |
+| Datoen er valgt | alle med email | `?k=…` |
+
+Kandu afkoder de korte links, før login indlæses. De oprindelige links med `svar.html?id=…` og `kalender.html?id=…` kan stadig bruges.
 
 ### Kalender
 `kalender.html` viser datoen og tre knapper: Google Kalender, Outlook/Hotmail og en `.ics`-fil
