@@ -166,6 +166,11 @@
     return K.fmtDayLong(opt.day, withYear) + (t ? ' ' + t : '');
   };
 
+  K.finalDateHtml = function (opt, withYear) {
+    return `<p class="when"><span>${K.esc(K.fmtDayLong(opt.day, withYear))}</span>${opt.start_time
+      ? `<span class="final-time">${K.esc(K.fmtTime(opt))}</span>` : ''}</p>`;
+  };
+
   // Lokal tid i Danmark -> UTC Date (håndterer sommer-/vintertid)
   K.zonedToUtc = function (y, mo, d, h, mi) {
     const guess = Date.UTC(y, mo - 1, d, h, mi);
@@ -253,25 +258,27 @@
 
   // ---------- Mailtekster ---------------------------------------------
 
+  const mailSignoff = (poll) => poll.sender_name ? 'Hilsen ' + poll.sender_name : 'Hilsen';
+
   K.mails = {
     invite(poll) {
       const lines = ['Hej', '', 'Jeg prøver at finde en dato til ' + poll.title + (poll.location ? ' (' + poll.location + ')' : '') + '.', ''];
       lines.push('Tryk på linket, find dit navn og sæt kryds ved de datoer, du kan:');
       lines.push(K.answerLink(poll.id), '');
       if (poll.deadline) lines.push('Svar gerne senest ' + K.fmtDayLong(poll.deadline).toLowerCase() + '.', '');
-      lines.push('Hilsen');
+      lines.push(mailSignoff(poll));
       return { subject: 'Hvornår kan du? ' + poll.title, body: lines.join('\n') };
     },
     reminder(poll) {
       const lines = ['Hej', '', 'Jeg mangler stadig dit svar til ' + poll.title + '. Det tager kun et øjeblik:', K.answerLink(poll.id), ''];
       if (poll.deadline) lines.push('Fristen er ' + K.fmtDayLong(poll.deadline).toLowerCase() + '.', '');
-      lines.push('Hilsen');
+      lines.push(mailSignoff(poll));
       return { subject: 'Påmindelse: Hvornår kan du? ' + poll.title, body: lines.join('\n') };
     },
     final(poll, opt) {
       const lines = ['Hej', '', 'Tak for jeres svar. Datoen til ' + poll.title + ' er fundet:', '', K.fmtOption(opt, true)];
       if (poll.location) lines.push(poll.location);
-      lines.push('', 'Tilføj den til din kalender:', K.calendarLink(poll.id), '', 'Hilsen');
+      lines.push('', 'Tilføj den til din kalender:', K.calendarLink(poll.id), '', mailSignoff(poll));
       return { subject: poll.title + ': ' + K.fmtDayLong(opt.day).toLowerCase() + (opt.start_time ? ' ' + K.fmtTime(opt) : ''), body: lines.join('\n') };
     },
   };
@@ -288,9 +295,14 @@
           <a class="btn btn-primary" target="_blank" rel="noopener" data-act="gmail">Åbn i Gmail</a>
           <a class="btn" data-act="mailto">Åbn i mailprogram</a>
           <button type="button" class="btn" data-act="link">${K.esc(linkLabel || 'Kopiér link')}</button>
-          <button type="button" class="btn btn-quiet" data-act="text">Kopiér tekst</button>
-          ${bcc.length ? '<button type="button" class="btn btn-quiet" data-act="emails">Kopiér adresser</button>' : ''}
         </div>
+        <details class="mail-more">
+          <summary class="btn btn-sm btn-quiet">Mere</summary>
+          <div class="btnrow">
+            <button type="button" class="btn btn-sm" data-act="text">Kopiér tekst</button>
+            ${bcc.length ? '<button type="button" class="btn btn-sm" data-act="emails">Kopiér adresser</button>' : ''}
+          </div>
+        </details>
         <p class="mailpanel-to">${bcc.length
           ? 'Sendes som BCC til ' + bcc.length + (bcc.length === 1 ? ' person' : ' personer') + '.'
           : 'Ingen deltagere har en email. Send linket på anden måde.'}
@@ -422,7 +434,7 @@
   const LABEL = { yes: 'Kan', maybe: 'Måske', no: 'Kan ikke' };
   K.LABEL = LABEL;
 
-  // opts: { meId, finalId, showEmail }
+  // opts: { meId, finalId, showEmail, overdue }
   K.matrixHtml = function (poll, opts) {
     opts = opts || {};
     const t = K.tally(poll);
@@ -451,7 +463,8 @@
       return `<td><strong>${c.yes}</strong>${c.maybe ? `<span class="mx-maybe">+${c.maybe}</span>` : ''}</td>`;
     }).join('');
     return `
-      <div class="matrix-wrap" tabindex="0" aria-label="Svar fordelt på datoer">
+      ${cols.length > 2 ? '<p class="matrix-scroll-hint small muted">Stryg til siden for at se alle datoer →</p>' : ''}
+      <div class="matrix-wrap${opts.overdue ? ' is-overdue' : ''}" tabindex="0" role="region" aria-label="Svar fordelt på datoer">
         <table class="matrix">
           <thead><tr><th scope="col" class="mx-corner"><span class="sr">Navn</span></th>${head}</tr></thead>
           <tbody>${rows || `<tr><th scope="row" class="mx-empty" colspan="${cols.length + 1}">Ingen deltagere endnu.</th></tr>`}</tbody>

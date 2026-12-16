@@ -168,6 +168,8 @@
     const h = location.hash;
     if (h === '#/skift-kode') return viewChangePassword();
     if (h === '#/ny') return viewCreate();
+    const copy = h.match(/^#\/kopier\/([0-9a-f-]{36})$/i);
+    if (copy) return viewCopy(copy[1]);
     const m = h.match(/^#\/a\/([0-9a-f-]{36})$/i);
     if (m) return viewPoll(m[1]);
     return viewList();
@@ -224,7 +226,7 @@
               <input type="password" name="password" autocomplete="current-password" required></label>
             <p class="form-error" hidden></p>
             <button class="btn btn-primary btn-big" type="submit">Log ind</button>
-            <a class="btn" href="#/glemt-kode">Glemt kode?</a>
+            <a class="login-recovery" href="#/glemt-kode">Glemt kode?</a>
             <p class="login-note">Er du inviteret til en afstemning, skal du ikke logge ind. Brug linket, du har fået.</p>
           </form>
         </div>
@@ -263,7 +265,7 @@
   function viewForgotPassword() {
     document.title = 'Glemt kode – Kandu';
     app.innerHTML = `
-      <form class="login panel stack-sm" id="forgot-password">
+      <form class="login login-standalone panel stack-sm" id="forgot-password">
         <h1>Glemt kode?</h1>
         <p>Indtast din e-mailadresse for at få et link til at vælge en ny kode.</p>
         <label class="field"><span class="field-label">E-mail</span>
@@ -302,7 +304,7 @@
     document.title = 'Vælg ny kode – Kandu';
     const requestUrl = K.pageUrl('index.html') + '#/glemt-kode';
     if (!user || (recoveryPage && recoveryFailed)) {
-      app.innerHTML = `<section class="login panel stack-sm">
+      app.innerHTML = `<section class="login login-standalone panel stack-sm">
         <h1>Linket kan ikke bruges</h1>
         <p>Bed om et nyt nulstillingslink, og åbn det fra mailen.</p>
         <a class="btn btn-primary" href="${esc(requestUrl)}">Bed om et nyt link</a>
@@ -310,7 +312,7 @@
       return;
     }
     app.innerHTML = `
-      <form class="login panel stack-sm" id="reset-password">
+      <form class="login login-standalone panel stack-sm" id="reset-password">
         <h1>Vælg en ny kode</h1>
         <p>Du ændrer koden for <strong>${esc(user.email || '')}</strong>.</p>
         <label class="field"><span class="field-label">Ny kode</span>
@@ -356,7 +358,7 @@
 
   function statusHtml(p) {
     if (p.final_option) {
-      return `<div class="status is-final">Afgjort<br>${esc(K.fmtDayShort(p.final_option.day))}</div>`;
+      return '<div class="status is-final">Afgjort</div>';
     }
     if (!p.n_participants) return '<div class="status">Ingen deltagere</div>';
     const frac = `<span class="frac">${p.n_answered}/${p.n_participants}</span>`;
@@ -366,11 +368,14 @@
   }
 
   function rowHtml(p) {
-    const day = p.final_option ? p.final_option.day : p.first_day;
-    const parts = day ? K.dayParts(day) : { m: '', d: '?', wd: '' };
+    const day = p.final_option ? p.final_option.day : p.deadline;
+    const parts = day ? K.dayParts(day) : null;
+    const dateLabel = p.final_option ? 'Valgt dato' : 'Svarfrist';
     const sub = [p.location, p.n_options + (p.n_options === 1 ? ' dato' : ' datoer')].filter(Boolean).map(esc).join(', ');
     return `<li><a class="poll-row" href="#/a/${p.id}">
-      <span class="datechip"><span class="m">${parts.m}</span><span class="d">${parts.d}</span><span class="x">${parts.wd}</span></span>
+      <span class="datechip">${parts
+        ? `<span class="m">${dateLabel}</span><span class="d">${parts.d}</span><span class="x">${parts.m}</span>`
+        : '<span class="x no-deadline">Ingen frist</span>'}</span>
       <div><h3>${esc(p.title)}</h3><p class="sub">${sub}</p></div>
       ${statusHtml(p)}
     </a></li>`;
@@ -383,7 +388,11 @@
     if (error) { app.innerHTML = `<div class="panel center-note"><h2>Kunne ikke hente afstemninger</h2><p>${esc(K.errMsg(error))}</p></div>`; return; }
     const polls = data || [];
     const open = polls.filter((p) => !p.final_option_id);
-    const done = polls.filter((p) => p.final_option_id);
+    const today = K.todayStr();
+    const upcoming = polls.filter((p) => p.final_option && p.final_option.day >= today)
+      .sort((a, b) => a.final_option.day.localeCompare(b.final_option.day));
+    const past = polls.filter((p) => p.final_option && p.final_option.day < today)
+      .sort((a, b) => b.final_option.day.localeCompare(a.final_option.day));
 
     if (!polls.length) {
       app.innerHTML = `
@@ -407,7 +416,8 @@
       <div class="stack">
         ${installGuideHtml()}
         ${open.length ? `<ul class="poll-list">${open.map(rowHtml).join('')}</ul>` : '<p class="muted">Ingen åbne afstemninger.</p>'}
-        ${done.length ? `<section><h2 class="section-head">Afgjorte</h2><ul class="poll-list">${done.map(rowHtml).join('')}</ul></section>` : ''}
+        ${upcoming.length ? `<section><h2 class="section-head">Kommende</h2><ul class="poll-list">${upcoming.map(rowHtml).join('')}</ul></section>` : ''}
+        ${past.length ? `<details class="panel edit"><summary><h2>Afholdt (${past.length})</h2></summary><ul class="poll-list">${past.map(rowHtml).join('')}</ul></details>` : ''}
         ${settingsHtml()}
       </div>`;
     wireInstall(app);
@@ -422,14 +432,20 @@
     return `
       <details class="panel edit" id="settings"${settingsOpen ? ' open' : ''}>
         <summary><h2>Indstillinger</h2></summary>
-        <div class="edit-block">
-          <a class="btn" href="#/skift-kode">Skift kode</a>
-        </div>
-        <div class="edit-block">
+        <form class="edit-block stack-sm" data-sender>
+          <h3>Konto</h3>
+          <label class="field"><span class="field-label">Afsendernavn</span>
+            <input type="text" name="sender" maxlength="60" autocomplete="name" value="${esc(user.user_metadata?.kandu_sender_name || '')}">
+            <span class="field-hint">Valgfrit. Navnet vises til deltagere med dit svarlink og i dine mails.</span>
+          </label>
+          <div class="btnrow"><button class="btn btn-primary" type="submit">Gem navn</button>
+            <a class="btn" href="#/skift-kode">Skift kode</a></div>
+        </form>
+        ${K.pushConfigured() ? `<div class="edit-block">
           <h3>Beskeder</h3>
           <p class="muted small" style="margin:4px 0 12px">Du får kun besked, når alle har svaret, eller når svarfristen er overskredet, og nogen mangler.</p>
           <div data-push><p class="muted small">Tjekker …</p></div>
-        </div>
+        </div>` : ''}
         <form class="edit-block" data-gmail novalidate>
           <h3>Gmail-konto</h3>
           <label class="field" style="margin-top:10px"><span class="field-label">Konto der åbnes, når du trykker "Åbn i Gmail"</span>
@@ -445,6 +461,18 @@
     if (!details) return;
     details.addEventListener('toggle', () => { settingsOpen = details.open; });
     renderPush(K.$('[data-push]', details));
+    K.$('[data-sender]', details).addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const form = e.currentTarget;
+      const button = K.$('button[type=submit]', form);
+      const name = form.elements.sender.value.trim();
+      button.disabled = true;
+      const { error } = await sb.auth.updateUser({ data: { kandu_sender_name: name || null } });
+      button.disabled = false;
+      if (error) return K.toast(K.errMsg(error), 'error');
+      form.elements.sender.value = name;
+      K.toast(name ? 'Afsendernavnet er gemt' : 'Afsendernavnet er fjernet');
+    });
 
     K.$('[data-gmail]', details).addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -468,10 +496,6 @@
 
   async function renderPush(box) {
     if (!box) return;
-    if (!K.pushConfigured()) {
-      box.innerHTML = '<p class="muted">Beskeder er ikke sat op endnu. Se afsnittet om push-beskeder i IMPLEMENTERING.md.</p>';
-      return;
-    }
     if (isIOS() && !isStandalone()) {
       box.innerHTML = '<p>På iPhone og iPad virker beskeder kun i appen. Tryk <strong>Hent appen</strong> øverst, åbn Kandu fra hjemmeskærmen, og slå beskeder til dér.</p>';
       return;
@@ -553,9 +577,12 @@
   const EMAIL_RE = /[^\s<>,;:"'()]+@[^\s<>,;:"'()]+\.[a-z]{2,}/i;
 
   // "Bo, bo@x.dk" / "Karin Hansen <karin@x.dk>" / "Ole" / flere på én linje adskilt af , eller ;
-  function parsePeople(text) {
+  function parsePeople(text, originals = new Map()) {
     const pieces = [];
-    String(text || '').split(/\r?\n|;/).forEach((line) => {
+    String(text || '').split(/\r?\n/).flatMap((line) =>
+      originals.has(line.trim()) ? [line.trim()] : line.split(';')
+    ).forEach((line) => {
+      if (originals.has(line)) { pieces.push(line); return; }
       const emails = line.match(new RegExp(EMAIL_RE.source, 'gi')) || [];
       if (emails.length > 1) line.split(',').forEach((s) => pieces.push(s));
       else pieces.push(line);
@@ -566,9 +593,11 @@
       const s = raw.trim();
       if (!s) return;
       const m = s.match(EMAIL_RE);
-      const email = m ? m[0].toLowerCase() : null;
+      const original = originals.get(s);
+      const email = original ? original.email : m ? m[0].toLowerCase() : null;
       let name = (m ? s.replace(m[0], '') : s).replace(/[<>"()]/g, ' ').replace(/^[\s,;:-]+|[\s,;:-]+$/g, '').replace(/\s+/g, ' ');
       if (!name && email) name = K.cap(email.split('@')[0].split(/[._-]/)[0]);
+      if (original) name = original.name;
       if (!name) return;
       name = name.slice(0, 60);
       const key = name.toLowerCase();
@@ -598,12 +627,21 @@
     </div>`;
   }
 
-  function viewCreate() {
-    document.title = 'Ny afstemning – Kandu';
+  async function viewCopy(id) {
+    const hash = location.hash;
+    app.innerHTML = '<p class="loading">Henter afstemningen …</p>';
+    const poll = await loadPoll(id, false, hash);
+    if (poll) viewCreate(poll);
+  }
+
+  function viewCreate(source = null) {
+    const title = source ? 'Kopiér afstemning' : 'Ny afstemning';
+    document.title = title + ' – Kandu';
     app.innerHTML = `
       <div class="narrow">
         <a class="backlink" href="#/">Mine afstemninger</a>
-        <h1>Ny afstemning</h1>
+        <h1>${title}</h1>
+        ${source ? '<p class="muted">Vælg nye datoer og eventuelt en ny svarfrist, før du opretter kopien.</p>' : ''}
         <form id="create" class="stack" style="margin-top:20px" novalidate>
           <section class="panel stack-sm">
             <h2>Hvad skal I?</h2>
@@ -644,6 +682,23 @@
 
     const form = K.$('#create');
     const opts = K.$('#opts');
+    const originals = new Map();
+    if (source) {
+      form.elements.title.value = source.title;
+      form.elements.location.value = source.location || '';
+      form.elements.description.value = source.description || '';
+      for (const person of source.participants) {
+        const name = person.name.replace(/[\r\n]+/g, ' ');
+        const line = person.email ? `${name}, ${person.email}` : name;
+        originals.set(line.trim(), person);
+      }
+      form.people.value = [...originals.keys()].join('\n');
+    }
+    const readPeople = () => parsePeople(form.people.value, originals);
+    form.people.addEventListener('input', () => {
+      K.$('#people-preview', form).innerHTML = peoplePreview(readPeople());
+    });
+    form.people.dispatchEvent(new Event('input'));
 
     K.$('#add-opt').addEventListener('click', () => {
       const rows = K.$$('.optrow', opts);
@@ -670,16 +725,12 @@
       }
       b.parentElement.remove();
     });
-    form.people.addEventListener('input', () => {
-      K.$('#people-preview').innerHTML = peoplePreview(parsePeople(form.people.value));
-    });
-
     // Genbrug deltagerliste fra en tidligere afstemning
     (async () => {
       const { data } = await sb.rpc('kandu_my_polls');
       const earlier = (data || []).filter((p) => p.n_participants > 0);
-      const holder = K.$('#reuse-holder');
-      if (!earlier.length || !holder) return;
+      const holder = K.$('#reuse-holder', form);
+      if (!earlier.length || !form.isConnected) return;
       holder.innerHTML = `
         <label class="field" style="margin-top:12px"><span class="field-label">Hent deltagere fra en tidligere afstemning</span>
           <select id="reuse">
@@ -692,7 +743,7 @@
         const { data: people, error } = await sb.from('kandu_participants').select('name, email').eq('poll_id', id).order('name');
         e.target.value = '';
         if (error) return K.toast(K.errMsg(error), 'error');
-        const have = new Set(parsePeople(form.people.value).map((p) => p.name.toLowerCase()));
+        const have = new Set(readPeople().map((p) => p.name.toLowerCase()));
         const add = (people || []).filter((p) => !have.has(p.name.toLowerCase()));
         if (!add.length) return K.toast('Deltagerne står allerede på listen');
         const lines = add.map((p) => (p.email ? `${p.name}, ${p.email}` : p.name));
@@ -726,7 +777,7 @@
         p_location: form.location.value,
         p_deadline: form.deadline.value || null,
         p_options: options,
-        p_participants: parsePeople(form.people.value),
+        p_participants: readPeople(),
       });
       if (error) {
         btn.disabled = false;
@@ -742,7 +793,8 @@
 
   async function viewPoll(id) {
     app.innerHTML = '<p class="loading">Henter afstemningen …</p>';
-    const poll = await loadPoll(id);
+    const hash = location.hash;
+    const poll = await loadPoll(id, false, hash);
     if (!poll) return;
     document.title = poll.title + ' – Kandu';
     const isNew = sessionStorage.getItem('kandu-new') === id;
@@ -752,8 +804,8 @@
       <a class="backlink" href="#/">Mine afstemninger</a>
       <div class="stack">
         <header class="poll-head" id="head"></header>
-        <div id="live" class="stack"></div>
         <section class="panel" id="invite"></section>
+        <div id="live" class="stack"></div>
         <details class="panel edit" id="edit"><summary><h2>Rediger afstemningen</h2></summary><div id="edit-body"></div></details>
       </div>`;
 
@@ -762,6 +814,7 @@
     edit.addEventListener('toggle', () => { editOpen = edit.open; });
 
     renderAll(poll);
+    let lastPoll = JSON.stringify(poll);
     if (isNew) {
       K.toast('Afstemningen er oprettet');
       K.$('#invite').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -769,15 +822,22 @@
 
     current.refresh = async () => {
       const fresh = await loadPoll(id, true);
-      if (fresh) { renderHead(fresh); renderLive(fresh); renderInvite(fresh); }
+      if (!fresh || location.hash !== hash) return;
+      const next = JSON.stringify(fresh);
+      if (next === lastPoll) return;
+      lastPoll = next;
+      renderHead(fresh);
+      renderLive(fresh);
+      renderInvite(fresh);
     };
     refreshTimer = setInterval(() => {
       if (document.visibilityState === 'visible' && current.refresh) current.refresh();
     }, 30000);
   }
 
-  async function loadPoll(id, quiet) {
+  async function loadPoll(id, quiet, hash = location.hash) {
     const { data, error } = await sb.rpc('kandu_get_poll', { p_poll_id: id });
+    if (location.hash !== hash || !user) return null;
     if (error) {
       if (!quiet) app.innerHTML = `<div class="panel center-note"><h2>Kunne ikke hente afstemningen</h2><p>${esc(K.errMsg(error))}</p></div>`;
       return null;
@@ -806,6 +866,7 @@
     if (poll.location) meta.push(`<span>${esc(poll.location)}</span>`);
     if (poll.deadline) meta.push(`<span>Svarfrist ${esc(K.fmtDayLong(poll.deadline).toLowerCase())}</span>`);
     meta.push(`<a href="${esc(K.answerLink(poll.id))}" target="_blank" rel="noopener">Åbn som deltager</a>`);
+    meta.push(`<a href="#/kopier/${poll.id}">Kopiér afstemning</a>`);
     K.$('#head').innerHTML = `
       <h1>${esc(poll.title)}</h1>
       <p class="meta">${meta.join('')}</p>
@@ -829,7 +890,7 @@
       statusPanel = K.html(`
         <section class="panel final-card">
           <p class="final-tag">Datoen er valgt</p>
-          <p class="when">${esc(K.fmtOption(fin))}</p>
+          ${K.finalDateHtml(fin)}
           ${poll.location ? `<p class="where">${esc(poll.location)}</p>` : ''}
           <h3 style="margin-top:20px">Send datoen til deltagerne</h3>
           <div data-mail></div>
@@ -857,21 +918,30 @@
             <p class="status-big">${answered === n ? 'Alle har svaret' : `${answered} af ${n} har svaret`}</p>
             <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${answered}"><span style="width:${pct}%"></span></div>
             ${late ? `<p class="late">Svarfristen er overskredet.</p>` : ''}
-            ${t.missing.length ? `<p class="missing">Mangler: <strong>${esc(t.missing.map((p) => p.name).join(', '))}</strong></p>
-              <div class="btnrow" style="margin-top:12px"><button type="button" class="btn" data-remind aria-expanded="false">Påmind dem der mangler</button></div>
+            ${t.missing.length ? `<p class="missing"><strong>Mangler svar</strong></p>
+              <ul class="reminder-list">${t.missing.map((p) => `<li><span>${esc(p.name)}</span>
+                ${p.email ? `<button type="button" class="btn btn-sm" data-remind="${p.id}" aria-expanded="false" aria-label="Påmind ${esc(p.name)}">Påmind</button>` : ''}
+              </li>`).join('')}</ul>
+              ${t.missing.some((p) => p.email) ? '<button type="button" class="btn" data-remind="all" aria-expanded="false">Påmind dem der mangler</button>' : ''}
               <div data-remind-panel hidden></div>` : ''}`
           : `<p class="status-big">Ingen deltagere på listen</p>
              <p class="muted" style="margin-top:6px">Tilføj dem under Rediger, eller send linket. Folk kan selv skrive sig på.</p>`}
         </section>`);
-      const rb = K.$('[data-remind]', statusPanel);
-      if (rb) {
+      const buttons = K.$$('[data-remind]', statusPanel);
+      if (buttons.length) {
         const holder = K.$('[data-remind-panel]', statusPanel);
         const m = K.mails.reminder(poll);
-        holder.appendChild(K.mailPanel({ recipients: t.missing, subject: m.subject, body: m.body, link: K.answerLink(poll.id) }));
-        rb.addEventListener('click', () => {
-          holder.hidden = !holder.hidden;
-          rb.setAttribute('aria-expanded', String(!holder.hidden));
-        });
+        buttons.forEach((button) => button.addEventListener('click', () => {
+          const opening = button.getAttribute('aria-expanded') === 'false';
+          buttons.forEach((b) => b.setAttribute('aria-expanded', String(opening && b === button)));
+          holder.hidden = !opening;
+          if (!opening) return;
+          const remindAll = button.dataset.remind === 'all';
+          const recipients = remindAll ? t.missing : t.missing.filter((p) => p.id === button.dataset.remind);
+          if (remindAll) button.after(holder);
+          else button.parentElement.appendChild(holder);
+          holder.replaceChildren(K.mailPanel({ recipients, subject: m.subject, body: m.body, link: K.answerLink(poll.id) }));
+        }));
       }
     }
 
@@ -892,7 +962,7 @@
             <div class="count"><strong>${c.yes}</strong> kan${c.maybe ? `, ${c.maybe} måske` : ''}</div>
             <div class="bar" aria-hidden="true"><span class="y" style="width:${(c.yes / tot) * 100}%"></span><span class="m" style="width:${(c.maybe / tot) * 100}%"></span></div>
             ${c.yes || c.maybe ? `<p class="names">${c.yes ? `<span class="lbl">Kan:</span> ${esc(c.yesNames.join(', '))}` : ''}${c.yes && c.maybe ? '&ensp;' : ''}${c.maybe ? `<span class="lbl">Måske:</span> ${esc(c.maybeNames.join(', '))}` : ''}</p>` : ''}
-            ${!fin ? `<div style="grid-column:1/-1"><button type="button" class="btn btn-sm ${isBest ? 'btn-primary' : ''}" data-choose="${o.id}">Vælg denne dato</button></div>` : ''}
+            ${!fin ? `<div style="grid-column:1/-1"><button type="button" class="btn btn-sm" data-choose="${o.id}">Vælg</button></div>` : ''}
           </li>`;
         }).join('')}</ol>
       </section>`);
@@ -910,14 +980,16 @@
     const matrixPanel = K.html(`
       <section class="panel">
         <div class="section-head"><h2>Svar</h2></div>
-        ${K.matrixHtml(poll, { finalId: poll.final_option_id, showEmail: true })}
+        ${K.matrixHtml(poll, { finalId: poll.final_option_id, showEmail: true, overdue: !fin && K.deadlinePassed(poll) })}
         <p class="legend"><span><i class="l-yes"></i>Kan</span><span><i class="l-maybe"></i>Måske</span><span><i class="l-none"></i>Mangler svar</span></p>
       </section>`);
 
     // Bevar åben påmindelse ved opdatering
-    const wasOpen = live.querySelector('[data-remind-panel]:not([hidden])');
+    const activeReminder = K.$('[data-remind][aria-expanded=true]', live)?.dataset.remind;
+    const scrollLeft = K.$('.matrix-wrap', live)?.scrollLeft || 0;
     live.replaceChildren(statusPanel, rankPanel, matrixPanel);
-    if (wasOpen) { const rb = K.$('[data-remind]', live); if (rb) rb.click(); }
+    K.$('.matrix-wrap', matrixPanel).scrollLeft = scrollLeft;
+    K.$$('[data-remind]', live).find((b) => b.dataset.remind === activeReminder)?.click();
   }
 
   function renderInvite(poll) {
@@ -925,9 +997,11 @@
     if (poll.final_option_id) { box.hidden = true; return; }
     box.hidden = false;
     const m = K.mails.invite(poll);
+    const wasExpanded = K.$('.mail-more', box)?.open;
     box.replaceChildren(K.html(`<div><h2>Send invitation</h2>
       <p class="muted" style="margin-top:4px">Invitationen sendes fra din egen mail med ét link til afstemningen.</p></div>`));
     const panel = K.mailPanel({ recipients: poll.participants, subject: m.subject, body: m.body, link: K.answerLink(poll.id) });
+    K.$('.mail-more', panel).open = Boolean(wasExpanded);
     box.appendChild(panel);
   }
 

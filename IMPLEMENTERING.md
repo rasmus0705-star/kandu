@@ -75,7 +75,7 @@ Nøglen er offentlig og må gerne ligge i repoet. Al adgang styres af RLS og fun
    Links bygges ud fra den aktuelle adresse, så intet i koden skal ændres.
 
 ### 5. Push-beskeder (valgfrit, ca. 15 min)
-Uden dette trin virker alt andet. Under Indstillinger står der så "Beskeder er ikke sat op endnu".
+Uden dette trin er punktet **Beskeder** skjult under Indstillinger.
 
 1. **Kør `supabase/kandu.sql` igen.** Den tilføjer tabellen med enheder, markeringer af sendte beskeder,
    triggere og funktionen `kandu_push_due`. Afstemninger, der findes i forvejen, markeres som allerede
@@ -129,7 +129,7 @@ Laver du nye VAPID-nøgler senere, holder de gamle abonnementer op med at virke.
 Mails om afstemninger sendes fra opretterens egen mail. Mailknapperne åbner en færdig mail:
 - **Åbn i Gmail**: `mail.google.com/mail/?view=cm&bcc=…&su=…&body=…`
 - **Åbn i mailprogram**: `mailto:?bcc=…&subject=…&body=…` (Gmail-appen på telefonen, Outlook, Apple Mail)
-- **Kopiér link / Kopiér tekst / Kopiér adresser**
+- **Kopiér link**, samt **Kopiér tekst** og **Kopiér adresser** under **Mere**.
 
 Modtagerne står altid i BCC. Mailtekster rettes i `K.mails` i `js/kandu.js`.
 
@@ -190,6 +190,9 @@ Der sendes **kun** besked i to tilfælde, og hver kun én gang pr. afstemning:
 ### Små funktioner
 - **Genbrug deltagerliste:** Under Ny afstemning → Deltagere vælger man en tidligere afstemning og henter
   dens deltagere med emails. Navne, der allerede står på listen, springes over.
+- **Kopiér afstemning:** Kopierer titel, sted, beskrivelse og deltagere. Vælg nye datoer og eventuelt en ny svarfrist.
+- **Påmind én deltager:** Under **Mangler svar** kan opretteren åbne en mail til den enkelte deltager.
+- **Afsendernavn:** Under Indstillinger → Konto. Hvis det er udfyldt, vises navnet på deltagerlinket og i mailteksterne.
 - **Ingen af datoerne passer:** Knap på deltagersiden. Den sætter alle datoer til Kan ikke og flytter
   markøren til kommentarfeltet. Opretteren ser "Kan ingen af datoerne" under navnet i svaroversigten.
 - **Gmail-konto:** Under Indstillinger. Gemmes på brugeren (`user_metadata.gmail_account`), så den følger med

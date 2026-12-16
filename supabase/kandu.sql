@@ -156,6 +156,12 @@ begin
     'final_option_id', v_poll.final_option_id,
     'created_at',      v_poll.created_at,
     'is_owner',        v_owner,
+    'sender_name', (
+      select nullif(left(btrim(u.raw_user_meta_data->>'kandu_sender_name'), 60), '')
+      from auth.users u
+      where u.id = v_poll.owner_id
+        and jsonb_typeof(u.raw_user_meta_data->'kandu_sender_name') = 'string'
+    ),
     'options', coalesce((
       select jsonb_agg(jsonb_build_object(
                'id',         o.id,

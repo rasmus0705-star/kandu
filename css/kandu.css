@@ -141,6 +141,8 @@ textarea { resize: vertical; min-height: 96px; }
 .hero h1 { font-size: clamp(2.6rem, 7vw, 4.6rem); line-height: 0.98; font-weight: 800; letter-spacing: -0.035em; }
 .hero-lede { margin-top: 18px; font-size: 1.15rem; color: var(--ink-2); max-width: 30em; }
 .login { max-width: 400px; }
+.login-standalone { margin-inline: auto; }
+.login-recovery { justify-self: start; font-size: 0.9rem; }
 .login-note { margin-top: 12px; font-size: 0.85rem; color: var(--ink-3); }
 
 /* Afkrydsningsarket */
@@ -222,6 +224,7 @@ textarea { resize: vertical; min-height: 96px; }
 .datechip .m { display: block; font-size: 0.72rem; font-weight: 700; color: #fff; background: var(--pen); padding: 2px 0; }
 .datechip .d { display: block; font: 700 1.3rem/1.2 var(--font-display); padding: 4px 0 2px; }
 .datechip .x { display: block; font-size: 0.7rem; color: var(--ink-3); padding-bottom: 4px; }
+.datechip .no-deadline { padding: 8px 3px; }
 .poll-row h3 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .poll-row .sub { font-size: 0.9rem; color: var(--ink-2); margin-top: 2px; }
 .status { text-align: right; font-size: 0.85rem; color: var(--ink-2); white-space: nowrap; }
@@ -264,6 +267,14 @@ textarea { resize: vertical; min-height: 96px; }
 .status-big { font: 700 1.5rem/1.2 var(--font-display); }
 .missing { color: var(--ink-2); }
 .missing strong { color: var(--ink); }
+.reminder-list { list-style: none; padding: 0; margin: 8px 0 12px; }
+.reminder-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 12px; padding: 5px 0; }
+.reminder-list li + li { border-top: 1px solid var(--line); }
+.reminder-list [data-remind-panel] { grid-column: 1 / -1; }
+.mail-more { margin-top: 6px; }
+.mail-more summary { width: fit-content; }
+.mail-more .btnrow { margin-top: 6px; }
+.final-time { display: block; white-space: nowrap; }
 .late { color: var(--danger); font-weight: 600; }
 
 .final-card { border: 2px solid var(--yes); background: linear-gradient(0deg, #fff, #fff) padding-box; }
@@ -331,7 +342,13 @@ details.edit[open] > summary { margin-bottom: 18px; }
 .matrix .mx-name em { font-style: normal; font-weight: 500; color: var(--pen); }
 .matrix .mx-comment { display: block; font-weight: 400; font-size: 0.8rem; color: var(--ink-2); margin-top: 2px; }
 .matrix .mx-email { display: block; font-weight: 400; font-size: 0.78rem; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; }
-.matrix .mx-missing { display: block; font-weight: 500; font-size: 0.78rem; color: var(--danger); margin-top: 2px; }
+.matrix .mx-missing { display: block; font-weight: 500; font-size: 0.78rem; color: var(--ink-2); margin-top: 2px; }
+.matrix-wrap.is-overdue .mx-missing { color: var(--danger); }
+.matrix-scroll-hint { display: none; }
+@media (max-width: 600px) {
+  .matrix-scroll-hint { display: block; margin: 0 0 6px; }
+  .matrix .mx-email { display: none; }
+}
 .matrix td { text-align: center; height: 48px; }
 .matrix td svg { width: 22px; height: 22px; margin: auto; fill: none; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 .matrix td.c-yes { background: var(--yes-bg); } .matrix td.c-yes svg { stroke: var(--yes); }
@@ -400,6 +417,7 @@ details.edit[open] > summary { margin-bottom: 18px; }
 .calbtns .btn { min-height: 52px; }
 
 .center-note { text-align: center; padding: 64px 20px; }
+#app > .center-note { max-width: 640px; margin-inline: auto; }
 .center-note p { color: var(--ink-2); margin-top: 8px; }
 
 .footer { max-width: var(--maxw); margin: 0 auto; padding: 0 var(--gap) 32px; font-size: 0.85rem; color: var(--ink-3); }

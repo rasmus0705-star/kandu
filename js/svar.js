@@ -13,7 +13,7 @@
 
   const pollId = new URLSearchParams(location.search).get('id') || '';
   if (!/^[0-9a-f-]{36}$/i.test(pollId)) {
-    app.innerHTML = '<div class="panel center-note"><h1>Linket virker ikke</h1><p>Tjek, at du har hele linket med fra mailen.</p></div>';
+    app.innerHTML = '<div class="panel center-note"><h1>Linket virker ikke</h1><p>Tjek, at du har hele linket fra mailen, eller bed afsenderen om et nyt.</p></div>';
     return;
   }
 
@@ -75,6 +75,7 @@
 
   function renderHead() {
     const meta = [];
+    if (poll.sender_name) meta.push(`<span>Inviteret af ${esc(poll.sender_name)}</span>`);
     if (poll.location) meta.push(`<span>${esc(poll.location)}</span>`);
     if (poll.deadline && !poll.final_option_id) meta.push(`<span>Svar senest ${esc(K.fmtDayLong(poll.deadline).toLowerCase())}</span>`);
     K.$('#head').innerHTML = `
@@ -90,7 +91,7 @@
     const card = K.html(`
       <section class="panel final-card">
         <p class="final-tag">Datoen er fundet</p>
-        <p class="when">${esc(K.fmtOption(fin, true))}</p>
+        ${K.finalDateHtml(fin, true)}
         ${poll.location ? `<p class="where">${esc(poll.location)}</p>` : ''}
         <h3 style="margin-top:20px">Tilføj til din kalender</h3>
       </section>`);

@@ -13,7 +13,7 @@
 
   const pollId = new URLSearchParams(location.search).get('id') || '';
   if (!/^[0-9a-f-]{36}$/i.test(pollId)) {
-    app.innerHTML = '<div class="panel center-note"><h1>Linket virker ikke</h1><p>Tjek, at du har hele linket med fra mailen.</p></div>';
+    app.innerHTML = '<div class="panel center-note"><h1>Linket virker ikke</h1><p>Tjek, at du har hele linket fra mailen, eller bed afsenderen om et nyt.</p></div>';
     return;
   }
 
@@ -39,7 +39,7 @@
     const card = K.html(`
       <section class="panel final-card">
         <p class="final-tag">${esc(poll.title)}</p>
-        <p class="when">${esc(K.fmtOption(fin, true))}</p>
+        ${K.finalDateHtml(fin, true)}
         ${poll.location ? `<p class="where">${esc(poll.location)}</p>` : ''}
         ${poll.description ? `<p class="desc" style="margin-top:12px;white-space:pre-line">${esc(poll.description)}</p>` : ''}
         <h2 style="margin-top:24px">Tilføj til din kalender</h2>
