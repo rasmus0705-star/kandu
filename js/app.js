@@ -98,9 +98,12 @@
     });
   }
 
+  // Supabase fjerner fragmentet, når klienten har læst mailens link.
+  const searchParams = new URLSearchParams(location.search);
+  const authFragment = new URLSearchParams(location.hash.slice(1));
+  let recoveryPage = searchParams.get('recovery') === '1' || authFragment.get('type') === 'recovery';
+  let recoveryFailed = [searchParams, authFragment].some((params) => params.has('error') || params.has('error_code'));
   const sb = K.client(true);
-  const recoveryPage = new URLSearchParams(location.search).get('recovery') === '1';
-  let recoveryUserId = null;
   let recoveryEmail = '';
   let user = null;
   let refreshTimer = null;
@@ -112,8 +115,11 @@
     sb.auth.onAuthStateChange((event, session) => {
       const before = user ? user.id : null;
       user = session ? session.user : null;
-      if (event === 'PASSWORD_RECOVERY' && recoveryPage && user) recoveryUserId = user.id;
-      if (event === 'PASSWORD_RECOVERY' || (user ? user.id : null) !== before) route();
+      if (event === 'PASSWORD_RECOVERY' && user) {
+        recoveryPage = true;
+        recoveryFailed = false;
+        route();
+      } else if ((user ? user.id : null) !== before) route();
     });
     const { data } = await sb.auth.getSession();
     user = data.session ? data.session.user : null;
@@ -142,11 +148,12 @@
 
     if (recoveryPage) {
       bar.hidden = true;
-      return viewResetPassword();
+      return viewChangePassword();
     }
     if (!user && location.hash === '#/glemt-kode') return viewForgotPassword();
     if (!user) return viewWelcome();
     const h = location.hash;
+    if (h === '#/skift-kode') return viewChangePassword();
     if (h === '#/ny') return viewCreate();
     const m = h.match(/^#\/a\/([0-9a-f-]{36})$/i);
     if (m) return viewPoll(m[1]);
@@ -278,10 +285,10 @@
     });
   }
 
-  function viewResetPassword() {
+  function viewChangePassword() {
     document.title = 'Vælg ny kode – Kandu';
     const requestUrl = K.pageUrl('index.html') + '#/glemt-kode';
-    if (!user || recoveryUserId !== user.id) {
+    if (!user || (recoveryPage && recoveryFailed)) {
       app.innerHTML = `<section class="login panel stack-sm">
         <h1>Linket kan ikke bruges</h1>
         <p>Bed om et nyt nulstillingslink, og åbn det fra mailen.</p>
@@ -292,12 +299,14 @@
     app.innerHTML = `
       <form class="login panel stack-sm" id="reset-password">
         <h1>Vælg en ny kode</h1>
+        <p>Du ændrer koden for <strong>${esc(user.email || '')}</strong>.</p>
         <label class="field"><span class="field-label">Ny kode</span>
           <input type="password" name="password" autocomplete="new-password" minlength="8" required></label>
         <label class="field"><span class="field-label">Gentag ny kode</span>
           <input type="password" name="confirmation" autocomplete="new-password" required></label>
         <p class="form-error" role="alert" hidden></p>
         <button class="btn btn-primary" type="submit">Gem ny kode</button>
+        ${recoveryPage ? '' : '<a class="btn" href="#/">Tilbage til mine afstemninger</a>'}
       </form>`;
     const form = K.$('#reset-password');
     form.addEventListener('submit', async (event) => {
@@ -323,7 +332,10 @@
         button.disabled = false;
         return;
       }
-      location.replace(K.pageUrl('index.html'));
+      recoveryPage = false;
+      history.replaceState(null, '', K.pageUrl('index.html'));
+      route();
+      K.toast('Din nye kode er gemt.');
     });
   }
 
@@ -389,7 +401,7 @@
     wireSettings(app);
   }
 
-  // ---------- Indstillinger: beskeder og Gmail-konto ----------
+  // ---------- Indstillinger ----------
 
   let settingsOpen = false;
 
@@ -397,6 +409,9 @@
     return `
       <details class="panel edit" id="settings"${settingsOpen ? ' open' : ''}>
         <summary><h2>Indstillinger</h2></summary>
+        <div class="edit-block">
+          <a class="btn" href="#/skift-kode">Skift kode</a>
+        </div>
         <div class="edit-block">
           <h3>Beskeder</h3>
           <p class="muted small" style="margin:4px 0 12px">Du får kun besked, når alle har svaret, eller når svarfristen er overskredet, og nogen mangler.</p>
