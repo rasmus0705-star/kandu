@@ -66,6 +66,8 @@
       steps = '<p>Firefox kan ikke installere apps. Åbn siden i Chrome, Edge eller Safari, og tryk på Hent appen der.</p>';
     } else if (/Macintosh/.test(ua) && /Safari/.test(ua) && !/Chrome|Chromium|Edg/.test(ua)) {
       steps = '<ol><li>Vælg <strong>Arkiv</strong> i menulinjen.</li><li>Vælg <strong>Føj til Dock</strong>.</li></ol>';
+    } else if (/Edg\//.test(ua)) {
+      steps = '<p>Vælg <strong>⋯ → Flere værktøjer → Apps → Installér dette websted som en app</strong>. Bekræft, når Edge viser navnet <strong>Kandu</strong>.</p>';
     } else {
       steps = `<ol>
         <li>Klik på installér-ikonet i højre side af adresselinjen,</li>
@@ -85,7 +87,18 @@
     const guide = K.$('.install-guide', root);
     if (!btn || !guide) return;
     btn.addEventListener('click', async () => {
-      if (installPrompt) {
+      if (typeof navigator.install === 'function') {
+        btn.disabled = true;
+        try {
+          await navigator.install();
+          return;
+        } catch (error) {
+          if (error.name === 'AbortError') return;
+          guide.hidden = true;
+        } finally {
+          btn.disabled = false;
+        }
+      } else if (installPrompt) {
         const p = installPrompt;
         installPrompt = null;
         p.prompt();

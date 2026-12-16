@@ -151,6 +151,7 @@ når fanen bliver aktiv. Der bruges ikke Realtime.
 ### App (PWA) – kun for opretteren
 - Kun `index.html` linker til `manifest.webmanifest` og registrerer `sw.js`. Deltagersiderne (`svar.html`,
   `kalender.html`) har intet manifest, så browseren tilbyder dem ikke som app. Deltagerne bruger linket i mailen.
+- Manifestets app-id er `/kandu/`, så Kandu har sin egen identitet, når andre apps ligger på det samme domæne.
 - Knappen **Hent appen** vises kun, når man er logget ind (på Mine afstemninger), og skjules inde i appen.
   - Chrome/Edge (Android og computer): knappen åbner browserens egen installér-dialog, når den er klar.
     Ellers vises en kort vejledning.
