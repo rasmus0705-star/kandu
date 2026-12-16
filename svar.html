@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="da">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hvornår kan du? – Kandu</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#2441a8">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&display=swap">
+  <link rel="stylesheet" href="css/kandu.css">
+</head>
+<body>
+  <header class="topbar">
+    <span class="wordmark">
+      <svg class="logo-mark" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="5" width="26" height="24" rx="5"/><path class="logo-rings" d="M10 3v5M22 3v5"/><path class="logo-tick" d="M9.5 18l4.5 4.5 9-10"/></svg>
+      Kandu
+    </span>
+  </header>
+
+  <main id="app"><p class="loading">Henter …</p></main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="js/kandu.js"></script>
+  <script src="js/svar.js"></script>
+</body>
+</html>
