@@ -306,10 +306,22 @@
   };
 
   // Mailpanel med knapper. recipients: [{name, email}]. link: det der kopieres med "Kopiér link".
+  function copyMailWithLink(body, link) {
+    const url = new URL(link);
+    if (!['https:', 'http:'].includes(url.protocol)) throw new Error('Invalid mail link');
+    const anchor = `<a href="${K.esc(url.href)}">KanDu</a>`;
+    const html = body.split(link).map((part) => K.esc(part).replace(/\n/g, '<br>')).join(anchor);
+    return navigator.clipboard.write([new ClipboardItem({
+      'text/html': new Blob([`<div>${html}</div>`], { type: 'text/html' }),
+      'text/plain': new Blob([body], { type: 'text/plain' }),
+    })]);
+  }
+
   K.mailPanel = function ({ recipients, subject, body, link, linkLabel, note }) {
     const withMail = recipients.filter((r) => r.email);
     const without = recipients.filter((r) => !r.email);
     const bcc = withMail.map((r) => r.email);
+    const richClipboard = typeof navigator.clipboard?.write === 'function' && typeof ClipboardItem === 'function';
     const el = K.html(`
       <div class="mailpanel">
         ${note ? `<p class="mailpanel-note">${K.esc(note)}</p>` : ''}
@@ -318,10 +330,14 @@
           <a class="btn" data-act="mailto">Åbn i mailprogram</a>
           <button type="button" class="btn" data-act="link">${K.esc(linkLabel || 'Kopiér link')}</button>
         </div>
+        ${richClipboard ? `<p class="mailpanel-note small">I Gmail indsætter du mailteksten i skrivefeltet med Ctrl+V eller Cmd+V.</p>
+        <p class="small" role="status" data-mail-feedback hidden></p>
+        <a class="btn btn-sm" target="_blank" rel="noopener" data-open-draft hidden>Åbn Gmail-kladden</a>` : ''}
         <details class="mail-more">
           <summary class="btn btn-sm btn-quiet">Mere</summary>
           <div class="btnrow">
             <button type="button" class="btn btn-sm" data-act="text">Kopiér tekst</button>
+            ${richClipboard ? '<button type="button" class="btn btn-sm" data-act="rich">Kopiér mail med KanDu-link</button>' : ''}
             ${bcc.length ? '<button type="button" class="btn btn-sm" data-act="emails">Kopiér adresser</button>' : ''}
           </div>
         </details>
@@ -330,7 +346,47 @@
           : 'Ingen deltagere har en email. Send linket på anden måde.'}
           ${without.length ? '<br>Uden email: ' + K.esc(without.map((r) => r.name).join(', ')) + '. Send dem linket selv.' : ''}</p>
       </div>`);
-    K.$('[data-act=gmail]', el).href = K.gmailUrl({ bcc, subject, body });
+    const gmail = K.$('[data-act=gmail]', el);
+    gmail.href = K.gmailUrl({ bcc, subject, body });
+    if (richClipboard) {
+      const feedback = K.$('[data-mail-feedback]', el);
+      const openDraft = K.$('[data-open-draft]', el);
+      const showFeedback = (message) => {
+        feedback.textContent = message;
+        feedback.hidden = false;
+      };
+      gmail.addEventListener('click', async (event) => {
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.defaultPrevented) return;
+        event.preventDefault();
+        if (gmail.getAttribute('aria-busy') === 'true') return;
+        gmail.setAttribute('aria-busy', 'true');
+        let draftUrl = gmail.href;
+        try {
+          await copyMailWithLink(body, link);
+          draftUrl = K.gmailUrl({ bcc, subject });
+          showFeedback('Mailen er kopieret. Klik i skrivefeltet i Gmail, og indsæt teksten.');
+        } catch {
+          showFeedback('Kandu kunne ikke kopiere den formaterede mail. Gmail-kladden bruger den synlige adresse.');
+        } finally {
+          gmail.removeAttribute('aria-busy');
+        }
+        openDraft.href = draftUrl;
+        const draft = window.open('about:blank', '_blank');
+        openDraft.hidden = Boolean(draft);
+        if (draft) {
+          draft.opener = null;
+          draft.location.replace(draftUrl);
+        }
+      });
+      K.$('[data-act=rich]', el).addEventListener('click', async () => {
+        try {
+          await copyMailWithLink(body, link);
+          showFeedback('Mailen er kopieret. Indsæt den i dit mailprogram med Ctrl+V eller Cmd+V.');
+        } catch {
+          showFeedback('Kandu kunne ikke kopiere den formaterede mail. Du kan stadig vælge Kopiér tekst.');
+        }
+      });
+    }
     K.$('[data-act=mailto]', el).href = K.mailtoUrl({ bcc, subject, body });
     K.$('[data-act=link]', el).addEventListener('click', () => K.copy(link, 'Linket er kopieret'));
     K.$('[data-act=text]', el).addEventListener('click', () => K.copy(subject + '\n\n' + body, 'Teksten er kopieret'));
