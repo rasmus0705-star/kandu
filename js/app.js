@@ -906,6 +906,7 @@
       K.$('[data-mail]', statusPanel).replaceWith(K.mailPanel({
         recipients: poll.participants, subject: m.subject, body: m.body,
         link: K.calendarLink(poll.id), linkLabel: 'Kopiér kalenderlink',
+        linkText: 'Tilføj til din kalender',
         note: 'Mailen har ét link, hvor de kan lægge datoen i deres kalender.',
       }));
       K.$('[data-reopen]', statusPanel).addEventListener('click', async () => {

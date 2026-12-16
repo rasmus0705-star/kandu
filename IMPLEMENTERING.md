@@ -127,9 +127,9 @@ Laver du nye VAPID-nøgler senere, holder de gamle abonnementer op med at virke.
 
 ### Mails
 Mails om afstemninger sendes fra opretterens egen mail. Mailknapperne åbner en færdig mail:
-- **Åbn i Gmail** kopierer den formaterede mail og åbner en kladde med BCC og emne. Indsæt mailen i skrivefeltet. Linkets synlige tekst er **KanDu**. Hvis browseren afviser formateret kopiering, åbnes kladden med en almindelig tekstadresse.
+- **Åbn i Gmail** kopierer den formaterede mail og åbner en kladde med BCC og emne. Indsæt mailen i skrivefeltet. Linket vises som **Svar på afstemningen** eller **Tilføj til din kalender**. Hvis browseren afviser formateret kopiering, åbnes kladden med en almindelig tekstadresse.
 - **Åbn i mailprogram**: `mailto:?bcc=…&subject=…&body=…` (Gmail-appen på telefonen, Outlook, Apple Mail)
-- **Kopiér link**, samt **Kopiér mail med KanDu-link**, **Kopiér tekst** og **Kopiér adresser** under **Mere**.
+- **Kopiér link** kopierer det klikbare link alene. I felter, der kun understøtter almindelig tekst, indsættes den korte webadresse. Under **Mere** kan du også kopiere webadressen, den formaterede mail, teksten eller modtagernes adresser.
 
 Modtagerne står altid i BCC. Mailtekster rettes i `K.mails` i `js/kandu.js`.
 
