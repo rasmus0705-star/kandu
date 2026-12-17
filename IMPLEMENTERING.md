@@ -54,8 +54,13 @@ Overskriftsfonten (Bricolage Grotesque) hentes fra Google Fonts.
    For denne installation er det `https://rasmus0705-star.github.io/kandu/index.html?recovery=1`.
    Supabases standard-mailtjeneste sender kun til medlemmer af projektets organisation. Brug egen SMTP til andre oprettere.
 
-Tjek, om projektet tillader, at nye brugere opretter sig selv, under **Authentication → Sign In / Providers**.
-Selvoprettelse via e-mail kræver, at Supabase kan levere bekræftelsesmails til nye brugere.
+#### Kontoanmodninger
+
+- Ansøgeren vælger **Bed om et oprettelseslink** på login-siden og udfylder navn og e-mail.
+- Administratoren åbner **Indstillinger → Kontoanmodninger**, godkender anmodningen og deler det personlige link via sin egen mail eller besked.
+- Modtageren vælger adgangskode via linket. Linket bruges først, når modtageren indsender formularen.
+
+Installer `supabase/kandu-account-requests.sql`, registrér administratorens bruger-id i `kandu_account_admins`, og deploy `kandu-account-invite`. Funktionen kontrollerer selv brugeren og administratorrollen. Hold `invitePage` og CORS-oprindelsen i funktionen opdateret, hvis Kandu skifter adresse.
 
 ### 3. config.js
 Indsæt projektets offentlige nøgle: **Project Settings → API Keys** →

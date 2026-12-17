@@ -290,6 +290,8 @@ textarea { resize: vertical; min-height: 96px; }
 
 .share-controls { margin-top: 8px; max-width: 62ch; }
 .share-controls [role=status] { color: var(--ink-2); }
+.account-requests { list-style: none; padding: 0; margin: 0; }
+.account-requests li { border-top: 1px solid var(--line); padding-block: 14px; overflow-wrap: anywhere; }
 
 details.edit > summary { cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; }
 details.edit > summary::-webkit-details-marker { display: none; }

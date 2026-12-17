@@ -120,6 +120,10 @@
   // Supabase fjerner fragmentet, når klienten har læst mailens link.
   const searchParams = new URLSearchParams(location.search);
   const authFragment = new URLSearchParams(location.hash.slice(1));
+  let invitePage = searchParams.get('invite') === '1';
+  let inviteToken = authFragment.get('token_hash') || '';
+  let inviteUserId = null;
+  let inviteSubmitting = false;
   let recoveryPage = searchParams.get('recovery') === '1' || authFragment.get('type') === 'recovery';
   let recoveryFailed = [searchParams, authFragment].some((params) => params.has('error') || params.has('error_code'));
   const sb = K.client(true);
@@ -134,6 +138,7 @@
     sb.auth.onAuthStateChange((event, session) => {
       const before = user ? user.id : null;
       user = session ? session.user : null;
+      if (invitePage && inviteSubmitting) return;
       if (event === 'PASSWORD_RECOVERY' && user) {
         recoveryPage = true;
         recoveryFailed = false;
@@ -164,14 +169,20 @@
     if (user) K.$('#user-email').textContent = user.email || '';
     window.scrollTo(0, 0);
 
+    if (invitePage) {
+      bar.hidden = true;
+      return viewAcceptInvite();
+    }
     if (recoveryPage) {
       bar.hidden = true;
       return viewChangePassword();
     }
     if (!user && location.hash === '#/glemt-kode') return viewForgotPassword();
+    if (!user && location.hash === '#/bed-om-adgang') return viewRequestAccount();
     if (!user) return viewWelcome();
     const h = location.hash;
     if (h === '#/skift-kode') return viewChangePassword();
+    if (h === '#/kontoanmodninger') return viewAccountRequests();
     if (h === '#/ny') return viewCreate();
     const copy = h.match(/^#\/kopier\/([0-9a-f-]{36})$/i);
     if (copy) return viewCopy(copy[1]);
@@ -232,6 +243,7 @@
             <p class="form-error" hidden></p>
             <button class="btn btn-primary btn-big" type="submit">Log ind</button>
             <a class="login-recovery" href="#/glemt-kode">Glemt kode?</a>
+            <a class="btn" href="#/bed-om-adgang">Bed om et oprettelseslink</a>
             <p class="login-note">Er du inviteret til en afstemning, skal du ikke logge ind. Brug linket, du har fået.</p>
           </form>
         </div>
@@ -264,6 +276,109 @@
         btn.textContent = 'Log ind';
       }
       // Ved succes kalder onAuthStateChange route()
+    });
+  }
+
+  function viewRequestAccount() {
+    document.title = 'Bed om et oprettelseslink – Kandu';
+    app.innerHTML = `
+      <form class="login login-standalone panel stack-sm" id="request-account">
+        <h1>Bed om et oprettelseslink</h1>
+        <p>En konto giver dig mulighed for at oprette dine egne afstemninger. En administrator skal godkende din anmodning og sender dig dit personlige link.</p>
+        <label class="field"><span class="field-label">Dit navn</span>
+          <input type="text" name="name" autocomplete="name" maxlength="60" required>
+        </label>
+        <label class="field"><span class="field-label">Din e-mail</span>
+          <input type="email" name="email" autocomplete="email" maxlength="200" required>
+        </label>
+        <p class="form-error" role="alert" hidden></p>
+        <button class="btn btn-primary" type="submit">Bed om link</button>
+        <a class="login-recovery" href="#/">Tilbage til login</a>
+      </form>`;
+    const form = K.$('#request-account');
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const name = form.elements.name.value.trim();
+      const email = form.elements.email.value.trim();
+      const feedback = K.$('.form-error', form);
+      if (!name) {
+        feedback.textContent = 'Skriv dit navn.';
+        feedback.hidden = false;
+        form.elements.name.focus();
+        return;
+      }
+      const button = K.$('button[type=submit]', form);
+      button.disabled = true;
+      feedback.hidden = true;
+      const { error } = await sb.rpc('kandu_request_account', { p_name: name, p_email: email });
+      if (!form.isConnected) return;
+      if (error) {
+        feedback.textContent = 'Anmodningen kunne ikke gemmes. Kontrollér din e-mail, og prøv igen.';
+        feedback.hidden = false;
+        button.disabled = false;
+        return;
+      }
+      app.innerHTML = `<section class="login login-standalone panel stack-sm">
+        <h1>Anmodningen er modtaget</h1>
+        <p>Administratoren gennemgår anmodningerne og sender dig et personligt link, hvis du bliver godkendt.</p>
+        <a class="btn" href="#/">Tilbage til login</a>
+      </section>`;
+    });
+  }
+
+  function viewAcceptInvite() {
+    document.title = 'Opret din Kandu-konto';
+    if (!inviteUserId && !/^[A-Za-z0-9_-]{20,128}$/.test(inviteToken)) {
+      app.innerHTML = `<section class="login login-standalone panel stack-sm">
+        <h1>Oprettelseslinket kan ikke bruges</h1>
+        <p>Bed den, der sendte linket, om et nyt.</p>
+        <a class="btn" href="./">Tilbage til login</a>
+      </section>`;
+      return;
+    }
+    app.innerHTML = `
+      <form class="login login-standalone panel stack-sm" id="accept-invite">
+        <h1>Opret din Kandu-konto</h1>
+        <p>Vælg en adgangskode, så du kan logge ind og oprette dine egne afstemninger.</p>
+        <label class="field"><span class="field-label">Adgangskode</span>
+          <input type="password" name="password" autocomplete="new-password" minlength="8" required>
+          <span class="field-hint">Mindst 8 tegn.</span>
+        </label>
+        <p class="form-error" role="alert" hidden></p>
+        <button class="btn btn-primary" type="submit">Gem kode og åbn Kandu</button>
+      </form>`;
+    const form = K.$('#accept-invite');
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const password = form.elements.password.value;
+      const button = K.$('button[type=submit]', form);
+      const feedback = K.$('.form-error', form);
+      const fail = (message) => { feedback.textContent = message; feedback.hidden = false; };
+      button.disabled = true;
+      feedback.hidden = true;
+      inviteSubmitting = true;
+      try {
+        if (!inviteUserId) {
+          const { data, error } = await sb.auth.verifyOtp({ type: 'invite', token_hash: inviteToken });
+          if (error || !data.session || !data.user) return fail('Linket er udløbet eller allerede brugt. Bed afsenderen om et nyt.');
+          user = data.user;
+          inviteUserId = user.id;
+          inviteToken = '';
+          history.replaceState(null, '', K.pageUrl('index.html', { invite: '1' }));
+        }
+        if (user?.id !== inviteUserId) return fail('Åbn invitationen igen i den browser, hvor du vil bruge Kandu.');
+        const { error } = await sb.auth.updateUser({ password });
+        if (error) return fail(error.code === 'weak_password' ? 'Vælg en stærkere adgangskode.' : 'Koden kunne ikke gemmes. Prøv igen.');
+        invitePage = false;
+        history.replaceState(null, '', K.pageUrl('index.html'));
+        route();
+        K.toast('Din konto er klar');
+      } catch {
+        fail('Kandu kunne ikke færdiggøre oprettelsen. Tjek forbindelsen, og prøv igen.');
+      } finally {
+        inviteSubmitting = false;
+        button.disabled = false;
+      }
     });
   }
 
@@ -444,7 +559,8 @@
             <span class="field-hint">Valgfrit. Navnet vises til deltagere, når de åbner dit svarlink.</span>
           </label>
           <div class="btnrow"><button class="btn btn-primary" type="submit">Gem navn</button>
-            <a class="btn" href="#/skift-kode">Skift kode</a></div>
+            <a class="btn" href="#/skift-kode">Skift kode</a>
+            <a class="btn" href="#/kontoanmodninger" data-account-admin hidden>Kontoanmodninger</a></div>
         </form>
         ${K.pushConfigured() ? `<div class="edit-block">
           <h3>Beskeder</h3>
@@ -458,6 +574,8 @@
     const details = K.$('#settings', root);
     if (!details) return;
     details.addEventListener('toggle', () => { settingsOpen = details.open; });
+    const adminLink = K.$('[data-account-admin]', details);
+    sb.rpc('kandu_is_account_admin').then(({ data }) => { adminLink.hidden = data !== true; });
     renderPush(K.$('[data-push]', details));
     K.$('[data-sender]', details).addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -472,6 +590,71 @@
       K.toast(name ? 'Afsendernavnet er gemt' : 'Afsendernavnet er fjernet');
     });
 
+  }
+
+  async function viewAccountRequests() {
+    const hash = location.hash;
+    document.title = 'Kontoanmodninger – Kandu';
+    app.innerHTML = '<p class="loading">Henter anmodninger …</p>';
+    const { data: isAdmin } = await sb.rpc('kandu_is_account_admin');
+    if (location.hash !== hash || !user) return;
+    if (isAdmin !== true) { location.hash = '#/'; return; }
+    const { data, error } = await sb.from('kandu_account_requests')
+      .select('id, name, email, created_at, link_issued_at')
+      .order('link_issued_at', { ascending: true, nullsFirst: true })
+      .order('created_at', { ascending: false }).limit(100);
+    if (location.hash !== hash || !user) return;
+    const requests = data || [];
+    app.innerHTML = `
+      <div class="narrow">
+        <a class="backlink" href="#/">Mine afstemninger</a>
+        <section class="panel stack-sm">
+          <h1>Kontoanmodninger</h1>
+          <p>Godkend de personer, du vil give adgang. Send linket privat til personen, der har bedt om det.</p>
+          ${error ? '<p class="form-error">Anmodningerne kunne ikke hentes.</p>' : ''}
+          ${!error && !requests.length ? '<p class="muted">Ingen kontoanmodninger endnu.</p>' : ''}
+          <ul class="account-requests stack-sm">${requests.map((request) => `
+            <li class="stack-sm" data-request-id="${request.id}">
+              <div><strong>${esc(request.name)}</strong><p class="muted">${esc(request.email)}</p></div>
+              <p class="small muted" data-request-state>${request.link_issued_at ? 'Link oprettet' : 'Afventer godkendelse'}</p>
+              <div><button type="button" class="btn" data-approve>${request.link_issued_at ? 'Opret nyt link' : 'Godkend og opret link'}</button></div>
+              <p class="small" role="status" hidden></p>
+              <div class="stack-sm" data-invite-result hidden>
+                <label class="field"><span class="field-label">Personligt oprettelseslink</span><input type="text" readonly></label>
+                <div><button type="button" class="btn btn-primary" data-copy-invite>Kopiér oprettelseslink</button></div>
+              </div>
+            </li>`).join('')}</ul>
+        </section>
+      </div>`;
+    K.$$('[data-request-id]', app).forEach((row) => {
+      const approve = K.$('[data-approve]', row);
+      const feedback = K.$('[role=status]', row);
+      const result = K.$('[data-invite-result]', row);
+      const linkInput = K.$('input', result);
+      const show = (message) => { feedback.textContent = message; feedback.hidden = false; };
+      approve.addEventListener('click', async () => {
+        approve.disabled = true;
+        const { data, error } = await sb.functions.invoke('kandu-account-invite', {
+          body: { requestId: row.dataset.requestId },
+        });
+        approve.disabled = false;
+        if (error || !data?.link) {
+          const response = await error?.context?.json?.().catch(() => null);
+          show(response?.error || 'Kunne ikke oprette linket. Prøv igen.');
+          return;
+        }
+        K.$('[data-request-state]', row).textContent = 'Link oprettet';
+        approve.textContent = 'Opret nyt link';
+        linkInput.value = data.link;
+        result.hidden = false;
+        show(data.tracked ? 'Linket er klar. Kopiér det, og send det til personen.' : 'Linket er klar, selv om listen ikke kunne opdateres.');
+      });
+      K.$('[data-copy-invite]', row).addEventListener('click', async () => {
+        const copied = await K.copyShareLink(linkInput.value, 'Opret din Kandu-konto');
+        show(copied ? 'Linket er kopieret. Indsæt det i din egen mail eller besked til personen.' : 'Markér og kopiér adressen i feltet.');
+        if (!copied) { linkInput.focus(); linkInput.select(); }
+      });
+    });
   }
 
   const withTimeout = (promise, ms) => Promise.race([promise, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
