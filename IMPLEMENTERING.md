@@ -59,6 +59,7 @@ Overskriftsfonten (Bricolage Grotesque) hentes fra Google Fonts.
 - Ansøgeren vælger **Bed om et oprettelseslink** på login-siden og udfylder navn og e-mail.
 - Administratoren åbner **Indstillinger → Kontoanmodninger**, godkender anmodningen og deler det personlige link via sin egen mail eller besked.
 - Modtageren vælger adgangskode via linket. Linket bruges først, når modtageren indsender formularen.
+  Nye oprettelseslinks bruger den korte adresse `/#i=…`. Ved formateret indsættelse står der **Opret din Kandu-konto**.
 
 Installer `supabase/kandu-account-requests.sql`, registrér administratorens bruger-id i `kandu_account_admins`, og deploy `kandu-account-invite`. Funktionen kontrollerer selv brugeren og administratorrollen. Hold `invitePage` og CORS-oprindelsen i funktionen opdateret, hvis Kandu skifter adresse.
 

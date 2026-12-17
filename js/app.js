@@ -120,8 +120,15 @@
   // Supabase fjerner fragmentet, når klienten har læst mailens link.
   const searchParams = new URLSearchParams(location.search);
   const authFragment = new URLSearchParams(location.hash.slice(1));
-  let invitePage = searchParams.get('invite') === '1';
+  const shortInvite = authFragment.get('i');
+  let invitePage = searchParams.get('invite') === '1' || shortInvite !== null;
   let inviteToken = authFragment.get('token_hash') || '';
+  // Supabase's 28-byte token is encoded in base64url on new links.
+  if (shortInvite !== null) {
+    inviteToken = /^[A-Za-z0-9_-]{37}[AQgw]$/.test(shortInvite)
+      ? Array.from(K.b64uToBytes(shortInvite), (byte) => byte.toString(16).padStart(2, '0')).join('')
+      : '';
+  }
   let inviteUserId = null;
   let inviteSubmitting = false;
   let recoveryPage = searchParams.get('recovery') === '1' || authFragment.get('type') === 'recovery';

@@ -14,6 +14,19 @@ function json(body: unknown, status = 200): Response {
   });
 }
 
+function invitationUrl(token: string): string {
+  const oldUrl = new URL(invitePage);
+  if (!/^[0-9a-f]{56}$/.test(token)) {
+    oldUrl.hash = new URLSearchParams({ token_hash: token }).toString();
+    return oldUrl.href;
+  }
+  const bytes = token.match(/../g)!.map((pair) => parseInt(pair, 16));
+  const compact = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const url = new URL('./', invitePage);
+  url.hash = 'i=' + compact;
+  return url.href;
+}
+
 Deno.serve(async (request: Request): Promise<Response> => {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
   if (request.method !== 'POST') return json({ error: 'Ugyldig handling.' }, 405);
@@ -56,7 +69,5 @@ Deno.serve(async (request: Request): Promise<Response> => {
   const issuedAt = new Date().toISOString();
   const { error: saveError } = await supabase.from('kandu_account_requests')
     .update({ link_issued_at: issuedAt }).eq('id', input.requestId);
-  const url = new URL(invitePage);
-  url.hash = new URLSearchParams({ token_hash: data.properties.hashed_token }).toString();
-  return json({ link: url.href, issuedAt, tracked: !saveError });
+  return json({ link: invitationUrl(data.properties.hashed_token), issuedAt, tracked: !saveError });
 });
