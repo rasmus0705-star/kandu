@@ -54,9 +54,8 @@ Overskriftsfonten (Bricolage Grotesque) hentes fra Google Fonts.
    For denne installation er det `https://rasmus0705-star.github.io/kandu/index.html?recovery=1`.
    Supabases standard-mailtjeneste sender kun til medlemmer af projektets organisation. Brug egen SMTP til andre oprettere.
 
-Tjek også, om projektet tillader, at nye brugere opretter sig selv (Authentication → Sign In / Providers,
-"Allow new users to sign up"). Står den til, kan fremmede i princippet oprette en konto og lave
-deres egne afstemninger. De kan ikke se dine, men slå den fra, hvis intet andet i projektet bruger den.
+Tjek, om projektet tillader, at nye brugere opretter sig selv, under **Authentication → Sign In / Providers**.
+Selvoprettelse via e-mail kræver, at Supabase kan levere bekræftelsesmails til nye brugere.
 
 ### 3. config.js
 Indsæt projektets offentlige nøgle: **Project Settings → API Keys** →
@@ -183,6 +182,8 @@ Der sendes **kun** besked i to tilfælde, og hver kun én gang pr. afstemning:
 - Et tryk på beskeden åbner afstemningen i appen (`sw.js`, `notificationclick`).
 
 ### Små funktioner
+- **Deltagere:** Opretteren kan udfylde fornavn og e-mail i separate felter eller lade listen være tom.
+  Deltagere uden et navn på listen kan vælge **Jeg står ikke på listen** og skrive deres fornavn.
 - **Genbrug deltagerliste:** Under Ny afstemning → Deltagere vælger man en tidligere afstemning og henter
   dens deltagere med emails. Navne, der allerede står på listen, springes over.
 - **Kopiér afstemning:** Kopierer titel, sted, beskrivelse og deltagere. Vælg nye datoer og eventuelt en ny svarfrist.
@@ -202,15 +203,15 @@ Der sendes **kun** besked i to tilfælde, og hver kun én gang pr. afstemning:
 - Højst 40 datoer og 200 deltagere pr. afstemning.
 
 ## Ideer til senere (ikke bygget)
-- At andre selv kan oprette en bruger. Kræver en mailtjeneste til bekræftelsesmails (fx Resend som SMTP).
 - Eget domæne via `CNAME`.
 
 ---
 
 ## Accepttest (gennemført lokalt mod Postgres 16 og headless Chrome, 42/42 OK)
 - [ ] Forkert kode giver "Forkert email eller kode."
-- [ ] Opret med titel, sted, svarfrist, 4 datoer (én uden tid) og deltagere indsat i blandet format
-      (`Bo, bo@x.dk`, `Karin Hansen <karin@x.dk>`, `Ole`, `hanne@x.dk`, flere på én linje adskilt af komma).
+- [ ] Opret med titel, sted, svarfrist, 4 datoer (én uden tid) og deltagere med fornavn og e-mail.
+      Når kun en e-mail er indsat fra en deltagerliste, skal fornavnet udfyldes før oprettelse.
+- [ ] Opret en afstemning med tom deltagerliste. Svarlinket viser navnefeltet med det samme.
 - [ ] **Kopiér svarlink** indsætter **Svar på afstemningen** som klikbart link i en formateret mail.
 - [ ] Deltager på mobil: vælg navn, Kan/Måske/Kan ikke, kommentar, gem. Navnet huskes ved genbesøg, svaret kan rettes.
 - [ ] Deltager uden for listen skriver sig på. Et eksisterende navn genbruges.

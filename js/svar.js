@@ -106,19 +106,31 @@
     const p = me();
 
     if (!p) {
+      const hasNames = poll.participants.length > 0;
       const doneIcon = '<svg class="done" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.2 4.3L19 7"/></svg>';
       box.innerHTML = `
-        <h2>Hvem er du?</h2>
-        <p class="muted" style="margin:4px 0 16px">${poll.participants.length ? 'Vælg dit navn for at se datoerne.' : 'Skriv dit navn for at svare på datoerne.'}</p>
-        ${poll.participants.length
-          ? `<div class="who">${poll.participants.map((x) => `<button type="button" data-pick="${x.id}">${esc(x.name)}${x.answered_at ? doneIcon + '<span class="sr">(har svaret)</span>' : ''}</button>`).join('')}</div>`
-          : ''}
-        <form class="joinrow" id="join" novalidate>
-          <input type="text" name="name" maxlength="60" placeholder="${poll.participants.length ? 'Står du ikke på listen? Skriv dit navn' : 'Dit fornavn'}" aria-label="Dit navn" autocomplete="given-name">
-          <button class="btn" type="submit">Fortsæt</button>
+        <h2>${hasNames ? 'Vælg dit navn' : 'Skriv dig på'}</h2>
+        <p class="muted" style="margin:4px 0 16px">${hasNames ? 'Tryk på dit navn for at svare på datoerne.' : 'Skriv dit fornavn for at svare på datoerne.'}</p>
+        ${hasNames ? `
+          <div class="who">${poll.participants.map((x) => `<button type="button" data-pick="${x.id}">${esc(x.name)}${x.answered_at ? doneIcon + '<span class="sr">(har svaret)</span>' : ''}</button>`).join('')}</div>
+          <button type="button" class="btn join-toggle" aria-expanded="false" aria-controls="join" data-show-join>+ Jeg står ikke på listen</button>
+        ` : ''}
+        <form class="join-form stack-sm" id="join"${hasNames ? ' hidden' : ''}>
+          <label class="field"><span class="field-label">Dit fornavn</span>
+            <input type="text" name="name" maxlength="60" autocomplete="given-name" required>
+          </label>
+          <p class="form-error" role="alert" hidden></p>
+          <div><button class="btn btn-primary" type="submit">Tilføj mit navn og fortsæt</button></div>
         </form>`;
       K.$$('[data-pick]', box).forEach((b) => b.addEventListener('click', () => pick(b.dataset.pick)));
-      K.$('#join', box).addEventListener('submit', join);
+      const form = K.$('#join', box);
+      const toggle = K.$('[data-show-join]', box);
+      if (toggle) toggle.addEventListener('click', () => {
+        form.hidden = !form.hidden;
+        toggle.setAttribute('aria-expanded', String(!form.hidden));
+        if (!form.hidden) form.elements.name.focus();
+      });
+      form.addEventListener('submit', join);
       return;
     }
 
@@ -189,19 +201,23 @@
 
   async function join(e) {
     e.preventDefault();
-    const name = e.target.name.value.trim();
-    if (!name) { e.target.name.focus(); return; }
-    const btn = K.$('button', e.target);
+    const form = e.currentTarget;
+    const name = form.elements.name.value.trim();
+    const errorBox = K.$('.form-error', form);
+    const fail = (message) => { errorBox.textContent = message; errorBox.hidden = false; };
+    if (!name || name.includes('@')) {
+      form.elements.name.focus();
+      return fail('Skriv dit fornavn.');
+    }
+    const btn = K.$('button', form);
     btn.disabled = true;
+    errorBox.hidden = true;
     const { data: id, error } = await sb.rpc('kandu_join', { p_poll_id: pollId, p_name: name });
+    const loaded = !error && await load(true);
     btn.disabled = false;
-    if (error) return K.toast(K.errMsg(error), 'error');
-    meId = id;
-    store.set(id);
-    await load(true);
-    resetDraft();
-    renderMe();
-    renderOverview();
+    if (error) return fail(K.errMsg(error));
+    if (!loaded || !poll.participants.some((p) => p.id === id)) return fail('Kunne ikke hente deltagerlisten. Prøv igen.');
+    pick(id);
   }
 
   async function save() {
@@ -243,7 +259,9 @@
     // Navnelisten opdateres kun, hvis man ikke er i gang med at svare
     if (!me()) {
       const active = document.activeElement;
-      if (!(active && K.$('#me').contains(active))) renderMe();
+      const joinForm = K.$('#join');
+      const fillingName = joinForm && !joinForm.hidden && (K.$('[data-show-join]') || joinForm.elements.name.value);
+      if (!fillingName && !(active && K.$('#me').contains(active))) renderMe();
     }
   }
 

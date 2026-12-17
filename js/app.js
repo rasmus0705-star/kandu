@@ -565,43 +565,123 @@
 
   const EMAIL_RE = /[^\s<>,;:"'()]+@[^\s<>,;:"'()]+\.[a-z]{2,}/i;
 
-  // "Bo, bo@x.dk" / "Karin Hansen <karin@x.dk>" / "Ole" / flere på én linje adskilt af , eller ;
-  function parsePeople(text, originals = new Map()) {
+  // Indsæt eksempelvis "Bo, bo@x.dk" eller "Karin Hansen <karin@x.dk>".
+  function parsePeople(text) {
     const pieces = [];
-    String(text || '').split(/\r?\n/).flatMap((line) =>
-      originals.has(line.trim()) ? [line.trim()] : line.split(';')
-    ).forEach((line) => {
-      if (originals.has(line)) { pieces.push(line); return; }
+    text.split(/\r?\n|;/).forEach((line) => {
       const emails = line.match(new RegExp(EMAIL_RE.source, 'gi')) || [];
       if (emails.length > 1) line.split(',').forEach((s) => pieces.push(s));
       else pieces.push(line);
     });
-    const out = [];
-    const seen = new Set();
-    pieces.forEach((raw) => {
-      const s = raw.trim();
-      if (!s) return;
-      const m = s.match(EMAIL_RE);
-      const original = originals.get(s);
-      const email = original ? original.email : m ? m[0].toLowerCase() : null;
-      let name = (m ? s.replace(m[0], '') : s).replace(/[<>"()]/g, ' ').replace(/^[\s,;:-]+|[\s,;:-]+$/g, '').replace(/\s+/g, ' ');
-      if (!name && email) name = K.cap(email.split('@')[0].split(/[._-]/)[0]);
-      if (original) name = original.name;
-      if (!name) return;
-      name = name.slice(0, 60);
-      const key = name.toLowerCase();
-      if (seen.has(key)) return;
-      seen.add(key);
-      out.push({ name, email });
+    return pieces.map((piece) => piece.trim()).filter(Boolean).map((text) => {
+      const email = text.match(EMAIL_RE)?.[0] || '';
+      const name = (email ? text.replace(email, '') : text).replace(/[<>"]/g, '').replace(/^[\s,]+|[\s,]+$/g, '');
+      return { name, email };
     });
-    return out;
   }
 
-  function peoplePreview(people) {
-    if (!people.length) return '';
-    const noMail = people.filter((p) => !p.email).length;
-    return `<p class="small muted">${people.length} ${people.length === 1 ? 'deltager' : 'deltagere'}${noMail ? `, ${noMail} uden email` : ''}</p>
-      <div class="chips">${people.map((p) => `<span class="chip ${p.email ? '' : 'no-mail'}" title="${esc(p.email || 'Ingen email')}">${esc(p.name)}</span>`).join('')}</div>`;
+  function participantFieldsHtml() {
+    return `<div class="stack-sm" data-people-fields>
+      <div class="stack-sm" data-people-rows></div>
+      <div><button type="button" class="btn" data-add-person>+ Tilføj en deltager</button></div>
+      <details>
+        <summary>Indsæt en deltagerliste</summary>
+        <label class="field"><span class="field-label">Fornavn og e-mail på hver linje</span>
+          <textarea rows="3" placeholder="Karin, karin@mail.dk"></textarea>
+        </label>
+        <button type="button" class="btn btn-sm" data-import-people>Overfør til felterne</button>
+      </details>
+      <p class="form-error" role="alert" hidden></p>
+    </div>`;
+  }
+
+  function wireParticipantFields(form, initial = []) {
+    const root = K.$('[data-people-fields]', form);
+    const rows = K.$('[data-people-rows]', root);
+    const error = K.$('.form-error', root);
+    const addButton = K.$('[data-add-person]', root);
+    const rowValues = () => K.$$('[data-person]', rows).map((row) => {
+      const nameInput = K.$('[name=person_name]', row);
+      const emailInput = K.$('[name=person_email]', row);
+      return { row, nameInput, emailInput, name: nameInput.value.trim(), email: emailInput.value.trim() };
+    });
+    const addRow = (person = {}, saved = false) => {
+      const emailOptional = saved && !person.email;
+      const row = K.html(`<div class="participant-row" data-person${emailOptional ? ' data-email-optional' : ''}>
+        <label class="field"><span class="field-label">Fornavn</span>
+          <input type="text" name="person_name" maxlength="60" value="${esc(person.name || '')}">
+        </label>
+        <label class="field"><span class="field-label">E-mail${emailOptional ? ' (valgfri)' : ''}</span>
+          <input type="email" name="person_email" maxlength="200" value="${esc(person.email || '')}">
+        </label>
+        <button type="button" class="btn btn-quiet" data-remove-person aria-label="Fjern deltager fra listen">✕</button>
+      </div>`);
+      rows.appendChild(row);
+      return K.$('[name=person_name]', row);
+    };
+    const addPeople = (people, saved) => {
+      if (!people.length) return;
+      rowValues().filter((p) => !p.name && !p.email).forEach((p) => p.row.remove());
+      let firstIncomplete = null;
+      for (const person of people) {
+        const name = addRow(person, saved);
+        if (!person.name && !firstIncomplete) firstIncomplete = name;
+      }
+      if (firstIncomplete) firstIncomplete.focus();
+    };
+    if (initial.length) addPeople(initial, true);
+    else addRow();
+    addButton.addEventListener('click', () => addRow().focus());
+    rows.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-remove-person]');
+      if (!button) return;
+      button.closest('[data-person]').remove();
+      if (!rows.firstElementChild) addRow().focus();
+      else addButton.focus();
+      error.hidden = true;
+    });
+    const details = K.$('details', root);
+    const paste = K.$('textarea', details);
+    K.$('[data-import-people]', details).addEventListener('click', () => {
+      const people = parsePeople(paste.value);
+      if (!people.length) { paste.focus(); return; }
+      details.open = false;
+      paste.value = '';
+      addPeople(people, false);
+      if (people.every((person) => person.name)) addButton.focus();
+    });
+
+    return {
+      addSaved(people) {
+        const names = new Set(rowValues().map((p) => p.name.toLowerCase()));
+        const fresh = people.filter((p) => !names.has(p.name.toLowerCase()));
+        addPeople(fresh, true);
+        return fresh.length;
+      },
+      read() {
+        error.hidden = true;
+        const invalid = (input, message) => {
+          error.textContent = message;
+          error.hidden = false;
+          input.focus();
+          return null;
+        };
+        const people = [];
+        const names = new Set();
+        for (const { row, nameInput, emailInput, name, email } of rowValues()) {
+          if (!name && !email) continue;
+          if (!name || name.includes('@')) return invalid(nameInput, 'Skriv deltagerens fornavn i navnefeltet.');
+          if (name.length > 60) return invalid(nameInput, 'Navnet må højst være 60 tegn.');
+          if (!email && !row.hasAttribute('data-email-optional')) return invalid(emailInput, `Skriv e-mailadressen til ${name}.`);
+          if (emailInput.validity.typeMismatch || email.length > 200) return invalid(emailInput, `Skriv en gyldig e-mailadresse til ${name}.`);
+          const key = name.toLowerCase();
+          if (names.has(key)) return invalid(nameInput, 'To deltagere har samme navn. Tilføj fx et efternavnsinitial, så de kan kende forskel.');
+          names.add(key);
+          people.push({ name, email: email.toLowerCase() || null });
+        }
+        return people;
+      },
+    };
   }
 
   // ---------- Ny afstemning ----------
@@ -654,16 +734,15 @@
             <button type="button" class="btn btn-quiet" id="add-opt" style="margin-top:10px">+ Tilføj dato</button>
           </section>
 
-          <section class="panel">
+          <section class="panel stack-sm">
             <h2>Deltagere</h2>
+            <p class="muted">Du kan tilføje deltagere nu eller lade listen være tom, så alle skriver sig selv på via svarlinket.</p>
+            <p class="field-hint">Hvis du tilføjer nogen, udfyld både fornavn og e-mail. Kun du kan se e-mailadresserne.</p>
             <div id="reuse-holder"></div>
-            <label class="field" style="margin-top:12px"><span class="field-label">Én pr. linje: fornavn og email</span>
-              <textarea name="people" rows="6" placeholder="Bo, bo@mail.dk&#10;Karin Hansen &lt;karin@mail.dk&gt;&#10;Ole"></textarea>
-              <span class="field-hint">Du kan også indsætte en liste fra Gmail. Fornavnet kan de andre deltagere se, emailen kan kun du se.</span></label>
-            <div id="people-preview"></div>
+            ${participantFieldsHtml()}
           </section>
 
-          <p class="form-error" hidden></p>
+          <p class="form-error" data-create-error hidden></p>
           <div class="btnrow"><button class="btn btn-primary btn-big" type="submit">Opret afstemning</button>
             <a class="btn btn-big btn-quiet" href="#/">Annullér</a></div>
         </form>
@@ -671,23 +750,12 @@
 
     const form = K.$('#create');
     const opts = K.$('#opts');
-    const originals = new Map();
     if (source) {
       form.elements.title.value = source.title;
       form.elements.location.value = source.location || '';
       form.elements.description.value = source.description || '';
-      for (const person of source.participants) {
-        const name = person.name.replace(/[\r\n]+/g, ' ');
-        const line = person.email ? `${name}, ${person.email}` : name;
-        originals.set(line.trim(), person);
-      }
-      form.people.value = [...originals.keys()].join('\n');
     }
-    const readPeople = () => parsePeople(form.people.value, originals);
-    form.people.addEventListener('input', () => {
-      K.$('#people-preview', form).innerHTML = peoplePreview(readPeople());
-    });
-    form.people.dispatchEvent(new Event('input'));
+    const participants = wireParticipantFields(form, source?.participants);
 
     K.$('#add-opt').addEventListener('click', () => {
       const rows = K.$$('.optrow', opts);
@@ -732,19 +800,15 @@
         const { data: people, error } = await sb.from('kandu_participants').select('name, email').eq('poll_id', id).order('name');
         e.target.value = '';
         if (error) return K.toast(K.errMsg(error), 'error');
-        const have = new Set(readPeople().map((p) => p.name.toLowerCase()));
-        const add = (people || []).filter((p) => !have.has(p.name.toLowerCase()));
-        if (!add.length) return K.toast('Deltagerne står allerede på listen');
-        const lines = add.map((p) => (p.email ? `${p.name}, ${p.email}` : p.name));
-        form.people.value = (form.people.value.trim() ? form.people.value.trim() + '\n' : '') + lines.join('\n');
-        form.people.dispatchEvent(new Event('input'));
-        K.toast(`${add.length} ${add.length === 1 ? 'deltager' : 'deltagere'} hentet`);
+        const added = participants.addSaved(people || []);
+        if (!added) return K.toast('Deltagerne står allerede på listen');
+        K.toast(`${added} ${added === 1 ? 'deltager' : 'deltagere'} hentet`);
       });
     })();
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const err = K.$('.form-error', form);
+      const err = K.$('[data-create-error]', form);
       const btn = K.$('button[type=submit]', form);
       err.hidden = true;
       const title = form.title.value.trim();
@@ -757,6 +821,8 @@
       if (!title) return fail('Giv afstemningen en titel.', form.title);
       if (!options.length) return fail('Tilføj mindst én dato.', K.$('[name=day]', opts));
       if (options.some((o) => o.end_time && !o.start_time)) return fail('Skriv et fra-tidspunkt, når der er et til-tidspunkt.');
+      const people = participants.read();
+      if (!people) return;
 
       btn.disabled = true;
       btn.textContent = 'Opretter …';
@@ -766,7 +832,7 @@
         p_location: form.location.value,
         p_deadline: form.deadline.value || null,
         p_options: options,
-        p_participants: readPeople(),
+        p_participants: people,
       });
       if (error) {
         btn.disabled = false;
@@ -1049,10 +1115,9 @@
             </div>
           </li>`).join('') || '<li class="muted">Ingen deltagere endnu.</li>'}</ul>
         <form data-addpeople style="margin-top:16px" novalidate>
-          <label class="field"><span class="field-label">Tilføj deltagere, én pr. linje</span>
-            <textarea name="people" rows="3" placeholder="Bo, bo@mail.dk"></textarea></label>
-          <div data-preview></div>
-          <div style="margin-top:10px"><button class="btn btn-primary" type="submit">Tilføj deltagere</button></div>
+          <h4>Tilføj deltagere</h4>
+          ${participantFieldsHtml()}
+          <div style="margin-top:10px"><button class="btn btn-primary" type="submit">Gem nye deltagere</button></div>
         </form>
       </div>
 
@@ -1104,8 +1169,10 @@
       const p = poll.participants.find((x) => x.id === pid);
       K.$('[data-save-p]', li).addEventListener('click', async () => {
         const name = K.$('[name=name]', li).value.trim();
-        const email = K.$('[name=email]', li).value.trim().toLowerCase() || null;
-        if (!name) return K.toast('Navnet må ikke være tomt', 'error');
+        const emailInput = K.$('[name=email]', li);
+        const email = emailInput.value.trim().toLowerCase() || null;
+        if (!name || name.includes('@')) return K.toast('Skriv deltagerens fornavn i navnefeltet.', 'error');
+        if (emailInput.validity.typeMismatch) return K.toast('Skriv en gyldig e-mailadresse.', 'error');
         const { error } = await sb.from('kandu_participants').update({ name, email }).eq('id', pid);
         error ? fail(error) : done('Deltageren er gemt');
       });
@@ -1125,13 +1192,12 @@
     });
 
     const addForm = K.$('[data-addpeople]', body);
-    addForm.people.addEventListener('input', () => {
-      K.$('[data-preview]', addForm).innerHTML = peoplePreview(parsePeople(addForm.people.value));
-    });
+    const newParticipants = wireParticipantFields(addForm);
     addForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const existing = new Set(poll.participants.map((p) => p.name.toLowerCase()));
-      const people = parsePeople(addForm.people.value);
+      const people = newParticipants.read();
+      if (!people) return;
       const fresh = people.filter((p) => !existing.has(p.name.toLowerCase()));
       const skipped = people.length - fresh.length;
       if (!fresh.length) return K.toast(skipped ? 'Navnene står allerede på listen' : 'Skriv mindst ét navn', 'error');

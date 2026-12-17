@@ -370,8 +370,15 @@ details.edit[open] > summary { margin-bottom: 18px; }
 }
 .who button:hover { border-color: var(--pen); color: var(--pen); }
 .who button .done { width: 16px; height: 16px; fill: none; stroke: var(--yes); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
-.joinrow { display: flex; gap: 8px; margin-top: 14px; max-width: 420px; }
-.joinrow input { flex: 1; }
+.join-toggle { margin-top: 16px; }
+.join-form { max-width: 420px; }
+.join-toggle + .join-form { margin-top: 12px; }
+.participant-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) 44px; align-items: end; gap: 8px; }
+@media (max-width: 540px) {
+  .participant-row { grid-template-columns: minmax(0, 1fr) 44px; }
+  .participant-row .field:first-child { grid-column: 1 / -1; }
+  .participant-row + .participant-row { border-top: 1px solid var(--line); padding-top: 8px; }
+}
 
 .hello { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 
