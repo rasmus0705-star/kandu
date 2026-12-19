@@ -26,6 +26,10 @@ create table if not exists public.kandu_polls (
   created_at      timestamptz not null default now()
 );
 
+alter table public.kandu_polls
+  add column if not exists theme text not null default 'meeting'
+  constraint kandu_polls_theme_check check (theme in ('meeting', 'club', 'dinner', 'party', 'outdoor'));
+
 create table if not exists public.kandu_options (
   id         uuid primary key default gen_random_uuid(),
   poll_id    uuid not null references public.kandu_polls(id) on delete cascade,
@@ -153,6 +157,7 @@ begin
     'description',     v_poll.description,
     'location',        v_poll.location,
     'deadline',        v_poll.deadline,
+    'theme',           v_poll.theme,
     'final_option_id', v_poll.final_option_id,
     'created_at',      v_poll.created_at,
     'is_owner',        v_owner,
@@ -341,6 +346,29 @@ begin
 end;
 $$;
 
+-- Behold den tidligere funktion til allerede åbne klienter. Temaet gemmes atomisk med afstemningen.
+create or replace function public.kandu_create_themed_poll(
+  p_title        text,
+  p_description  text,
+  p_location     text,
+  p_deadline     date,
+  p_options      jsonb,
+  p_participants jsonb,
+  p_theme        text
+)
+returns uuid
+language plpgsql volatile security invoker
+set search_path = ''
+as $$
+declare
+  v_id uuid;
+begin
+  v_id := public.kandu_create_poll(p_title, p_description, p_location, p_deadline, p_options, p_participants);
+  update public.kandu_polls set theme = p_theme where id = v_id;
+  return v_id;
+end;
+$$;
+
 -- Opretterens oversigt med status-tal. Kører som brugeren (RLS).
 create or replace function public.kandu_my_polls()
 returns jsonb
@@ -372,6 +400,7 @@ revoke all on function public.kandu_get_poll(uuid)                             f
 revoke all on function public.kandu_join(uuid, text)                           from public;
 revoke all on function public.kandu_answer(uuid, uuid, jsonb, text)            from public;
 revoke all on function public.kandu_create_poll(text, text, text, date, jsonb, jsonb) from public, anon;
+revoke all on function public.kandu_create_themed_poll(text, text, text, date, jsonb, jsonb, text) from public, anon;
 revoke all on function public.kandu_my_polls()                                 from public, anon;
 
 grant execute on function public.kandu_owns(uuid)                              to authenticated;
@@ -379,6 +408,7 @@ grant execute on function public.kandu_get_poll(uuid)                          t
 grant execute on function public.kandu_join(uuid, text)                        to anon, authenticated;
 grant execute on function public.kandu_answer(uuid, uuid, jsonb, text)         to anon, authenticated;
 grant execute on function public.kandu_create_poll(text, text, text, date, jsonb, jsonb) to authenticated;
+grant execute on function public.kandu_create_themed_poll(text, text, text, date, jsonb, jsonb, text) to authenticated;
 grant execute on function public.kandu_my_polls()                              to authenticated;
 
 -- =====================================================================

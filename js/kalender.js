@@ -31,13 +31,13 @@
     document.title = poll.title + ' – Kandu';
     const fin = poll.options.find((o) => o.id === poll.final_option_id);
     if (!fin) {
-      app.innerHTML = `<div class="panel center-note"><h1>${esc(poll.title)}</h1>
+      app.innerHTML = `<div class="panel center-note final-card" data-theme="${K.themeId(poll.theme)}"><h1>${esc(poll.title)}</h1>
         <p>Datoen er ikke valgt endnu.</p>
         <p style="margin-top:16px"><a class="btn btn-primary" href="${esc(K.answerLink(poll.id))}">Se afstemningen</a></p></div>`;
       return;
     }
     const card = K.html(`
-      <section class="panel final-card">
+      <section class="panel final-card" data-theme="${K.themeId(poll.theme)}">
         <p class="final-tag">${esc(poll.title)}</p>
         ${K.finalDateHtml(fin, true)}
         ${poll.location ? `<p class="where">${esc(poll.location)}</p>` : ''}

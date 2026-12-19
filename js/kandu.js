@@ -6,6 +6,15 @@
   const TZ = 'Europe/Copenhagen';
   const K = {};
 
+  K.themes = {
+    meeting: 'Møde',
+    club: 'Forening',
+    dinner: 'Middag & hygge',
+    party: 'Fest',
+    outdoor: 'Tur & ude',
+  };
+  K.themeId = (value) => Object.hasOwn(K.themes, value) ? value : 'meeting';
+
   // ---------- Supabase ------------------------------------------------
 
   K.configured = function () {

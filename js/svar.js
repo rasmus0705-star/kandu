@@ -78,7 +78,9 @@
     if (poll.sender_name) meta.push(`<span>Inviteret af ${esc(poll.sender_name)}</span>`);
     if (poll.location) meta.push(`<span>${esc(poll.location)}</span>`);
     if (poll.deadline && !poll.final_option_id) meta.push(`<span>Svar senest ${esc(K.fmtDayLong(poll.deadline).toLowerCase())}</span>`);
-    K.$('#head').innerHTML = `
+    const head = K.$('#head');
+    head.dataset.theme = K.themeId(poll.theme);
+    head.innerHTML = `
       <h1>${esc(poll.title)}</h1>
       ${meta.length ? `<p class="meta">${meta.join('')}</p>` : ''}
       ${poll.description ? `<p class="desc">${esc(poll.description)}</p>` : ''}`;
@@ -89,7 +91,7 @@
     const fin = poll.options.find((o) => o.id === poll.final_option_id);
     if (!fin) { box.replaceChildren(); return; }
     const card = K.html(`
-      <section class="panel final-card">
+      <section class="panel final-card" data-theme="${K.themeId(poll.theme)}">
         <p class="final-tag">Datoen er fundet</p>
         ${K.finalDateHtml(fin, true)}
         ${poll.location ? `<p class="where">${esc(poll.location)}</p>` : ''}

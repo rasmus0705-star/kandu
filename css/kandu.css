@@ -84,6 +84,65 @@ main { max-width: var(--maxw); margin: 0 auto; padding: 0 var(--gap) 64px; }
 .backlink { display: inline-block; margin-bottom: 14px; font-size: 0.95rem; text-decoration: none; }
 .backlink::before { content: '‹ '; }
 
+/* ---------- Temaer for afstemninger ---------- */
+
+[data-theme="meeting"] {
+  --theme-accent: #233f71;
+  --theme-surface: #edf2fb;
+  --theme-motif: repeating-linear-gradient(90deg, transparent 0 10px, #b6c8e967 10px 11px);
+}
+[data-theme="club"] {
+  --theme-accent: #195450;
+  --theme-surface: #f0eee3;
+  --theme-motif: repeating-linear-gradient(135deg, transparent 0 8px, #65968e55 8px 11px);
+}
+[data-theme="dinner"] {
+  --theme-accent: #833f30;
+  --theme-surface: #fcf0e2;
+  --theme-motif: repeating-radial-gradient(circle at 75% 115%, #a34a3c35 0 2px, transparent 2px 9px);
+}
+[data-theme="party"] {
+  --theme-accent: #673272;
+  --theme-surface: #f5eaf7;
+  --theme-motif: radial-gradient(circle at 22% 30%, #9661ad99 0 3px, transparent 4px),
+    radial-gradient(circle at 55% 65%, #bf762fc4 0 3px, transparent 4px),
+    radial-gradient(circle at 83% 24%, #b846787f 0 4px, transparent 5px),
+    radial-gradient(circle at 90% 78%, #9661ad85 0 3px, transparent 4px);
+}
+[data-theme="outdoor"] {
+  --theme-accent: #315b3c;
+  --theme-surface: #e9f2ee;
+  --theme-motif: linear-gradient(150deg, transparent 48%, #94b5a587 49% 62%, transparent 63%),
+    linear-gradient(27deg, transparent 36%, #7fa8bd61 37% 56%, transparent 57%);
+}
+
+.theme-picker { border: 0; padding: 0; margin-inline: 0; min-inline-size: 0; }
+.theme-picker legend { padding: 0; font-weight: 650; }
+.theme-picker .field-hint { margin: 0 0 8px; }
+.theme-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(108px, 1fr)); gap: 8px; }
+.theme-option {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; gap: 6px;
+  padding: 8px; background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-ctrl);
+  cursor: pointer; min-width: 0;
+}
+.theme-option:has(input:checked) { border-color: var(--pen); box-shadow: inset 0 0 0 1px var(--pen); }
+.theme-option input { margin: 0; align-self: start; accent-color: var(--pen); }
+.theme-preview {
+  grid-column: 2; grid-row: 1; display: block; min-height: 34px;
+  background: var(--theme-motif), var(--theme-surface);
+  border-bottom: 4px solid var(--theme-accent); border-radius: 4px;
+}
+.theme-name { grid-column: 1 / -1; font-weight: 600; font-size: .83rem; }
+.poll-head[data-theme] {
+  padding: clamp(18px, 4vw, 32px); border-radius: var(--r-panel);
+  border: 1px solid var(--line); border-top: 5px solid var(--theme-accent);
+  background: linear-gradient(90deg, var(--theme-surface) 0%, var(--theme-surface) 64%, transparent 92%),
+    var(--theme-motif), var(--theme-surface);
+}
+.poll-head[data-theme] h1 { color: var(--theme-accent); }
+.final-card[data-theme] { border-color: var(--theme-accent); background: linear-gradient(180deg, var(--theme-surface), var(--paper) 160px); }
+.final-card[data-theme] .final-tag { color: var(--theme-accent); }
+
 /* ---------- Kontroller ---------- */
 
 .btn {

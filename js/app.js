@@ -886,6 +886,23 @@
     </div>`;
   }
 
+  function themePickerHtml(value) {
+    const selected = K.themeId(value);
+    return `
+      <fieldset class="theme-picker">
+        <legend>Tema</legend>
+        <p class="field-hint">Vælg udtryk til afstemningen, svarlinket og kalendersiden.</p>
+        <div class="theme-options">
+          ${Object.entries(K.themes).map(([id, name]) => `
+            <label class="theme-option">
+              <input type="radio" name="theme" value="${id}"${id === selected ? ' checked' : ''}>
+              <span class="theme-preview" data-theme="${id}" aria-hidden="true"></span>
+              <span class="theme-name">${esc(name)}</span>
+            </label>`).join('')}
+        </div>
+      </fieldset>`;
+  }
+
   async function viewCopy(id) {
     const hash = location.hash;
     app.innerHTML = '<p class="loading">Henter afstemningen …</p>';
@@ -914,6 +931,7 @@
             </div>
             <label class="field"><span class="field-label">Beskrivelse</span>
               <textarea name="description" maxlength="2000" placeholder="Valgfri. Fx dagsorden eller hvad man skal medbringe."></textarea></label>
+            ${themePickerHtml(source?.theme)}
           </section>
 
           <section class="panel">
@@ -1016,13 +1034,14 @@
 
       btn.disabled = true;
       btn.textContent = 'Opretter …';
-      const { data: id, error } = await sb.rpc('kandu_create_poll', {
+      const { data: id, error } = await sb.rpc('kandu_create_themed_poll', {
         p_title: title,
         p_description: form.description.value,
         p_location: form.location.value,
         p_deadline: form.deadline.value || null,
         p_options: options,
         p_participants: people,
+        p_theme: form.elements.theme.value,
       });
       if (error) {
         btn.disabled = false;
@@ -1112,7 +1131,9 @@
     if (poll.deadline) meta.push(`<span>Svarfrist ${esc(K.fmtDayLong(poll.deadline).toLowerCase())}</span>`);
     meta.push(`<a href="${esc(K.answerLink(poll.id))}" target="_blank" rel="noopener">Åbn som deltager</a>`);
     meta.push(`<a href="#/kopier/${poll.id}">Kopiér afstemning</a>`);
-    K.$('#head').innerHTML = `
+    const head = K.$('#head');
+    head.dataset.theme = K.themeId(poll.theme);
+    head.innerHTML = `
       <h1>${esc(poll.title)}</h1>
       <p class="meta">${meta.join('')}</p>
       ${poll.description ? `<p class="desc">${esc(poll.description)}</p>` : ''}`;
@@ -1165,7 +1186,7 @@
     let statusPanel;
     if (fin) {
       statusPanel = K.html(`
-        <section class="panel final-card">
+        <section class="panel final-card" data-theme="${K.themeId(poll.theme)}">
           <p class="final-tag">Datoen er valgt</p>
           ${K.finalDateHtml(fin)}
           ${poll.location ? `<p class="where">${esc(poll.location)}</p>` : ''}
@@ -1274,6 +1295,7 @@
           <label class="field"><span class="field-label">Svarfrist</span><input type="date" name="deadline" value="${esc(poll.deadline || '')}"></label>
         </div>
         <label class="field"><span class="field-label">Beskrivelse</span><textarea name="description" maxlength="2000">${esc(poll.description || '')}</textarea></label>
+        ${themePickerHtml(poll.theme)}
         <div><button class="btn btn-primary" type="submit">Gem oplysninger</button></div>
       </form>
 
@@ -1330,6 +1352,7 @@
         location: f.location.value.trim() || null,
         description: f.description.value.trim() || null,
         deadline: f.deadline.value || null,
+        theme: f.elements.theme.value,
       }).eq('id', poll.id);
       error ? fail(error) : done('Oplysningerne er gemt');
     });

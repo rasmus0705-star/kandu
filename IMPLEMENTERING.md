@@ -193,6 +193,7 @@ Der sendes **kun** besked i to tilfælde, og hver kun én gang pr. afstemning:
 - **Genbrug deltagerliste:** Under Ny afstemning → Deltagere vælger man en tidligere afstemning og henter
   dens deltagere med emails. Navne, der allerede står på listen, springes over.
 - **Kopiér afstemning:** Kopierer titel, sted, beskrivelse og deltagere. Vælg nye datoer og eventuelt en ny svarfrist.
+- **Tema:** Vælg Møde, Forening, Middag & hygge, Fest eller Tur & ude, når du opretter eller redigerer en afstemning. Temaet følger med til svar- og kalendersiden. Standardtemaet er Møde.
 - **Afsendernavn:** Under Indstillinger → Konto. Hvis det er udfyldt, vises navnet for deltagerne, når de åbner svarlinket.
 - **Ingen af datoerne passer:** Knap på deltagersiden. Den sætter alle datoer til Kan ikke og flytter
   markøren til kommentarfeltet. Opretteren ser "Kan ingen af datoerne" under navnet i svaroversigten.
