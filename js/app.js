@@ -1239,7 +1239,7 @@
       <section class="panel">
         <div class="section-head"><h2>Svar</h2></div>
         ${K.matrixHtml(poll, { finalId: poll.final_option_id, showEmail: true, overdue: !fin && K.deadlinePassed(poll) })}
-        <p class="legend"><span><i class="l-yes"></i>Kan</span><span><i class="l-maybe"></i>Måske</span><span><i class="l-none"></i>Mangler svar</span></p>
+        <p class="legend"><span><i class="l-yes"></i>Kan</span><span><i class="l-maybe"></i>Måske</span><span><i class="l-no"></i>Kan ikke</span><span><i class="l-none"></i>Mangler svar</span></p>
       </section>`);
 
     const scrollLeft = K.$('.matrix-wrap', live)?.scrollLeft || 0;

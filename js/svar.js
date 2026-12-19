@@ -185,7 +185,7 @@
     box.innerHTML = `
       <div class="section-head"><h2>Sådan har I svaret</h2>${n ? `<span class="muted small">${t.answered.length} af ${n} har svaret</span>` : ''}</div>
       ${poll.options.length ? K.matrixHtml(poll, { meId, finalId: poll.final_option_id }) : '<p class="muted">Der er ingen datoer endnu.</p>'}
-      <p class="legend"><span><i class="l-yes"></i>Kan</span><span><i class="l-maybe"></i>Måske</span><span><i class="l-none"></i>Mangler svar</span></p>`;
+      <p class="legend"><span><i class="l-yes"></i>Kan</span><span><i class="l-maybe"></i>Måske</span><span><i class="l-no"></i>Kan ikke</span><span><i class="l-none"></i>Mangler svar</span></p>`;
   }
 
   // ---------- Handlinger ----------

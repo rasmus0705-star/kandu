@@ -347,7 +347,7 @@ details.edit[open] > summary { margin-bottom: 18px; }
 .matrix td svg { width: 22px; height: 22px; margin: auto; fill: none; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 .matrix td.c-yes { background: var(--yes-bg); } .matrix td.c-yes svg { stroke: var(--yes); }
 .matrix td.c-maybe { background: var(--maybe-bg); } .matrix td.c-maybe svg { stroke: var(--maybe); }
-.matrix td.c-no svg { stroke: #b5bccb; }
+.matrix td.c-no { background: var(--danger-bg); } .matrix td.c-no svg { stroke: var(--danger); }
 .matrix td.c-none { background: repeating-linear-gradient(135deg, #fff 0 6px, #f4f6fa 6px 12px); }
 .matrix tr.is-me th[scope=row] { background: var(--pen-tint); }
 .matrix tfoot th, .matrix tfoot td { border-top: 2px solid var(--line); border-bottom: 0; font-size: 0.85rem; padding: 10px 6px; text-align: center; color: var(--ink-2); }
@@ -361,6 +361,7 @@ details.edit[open] > summary { margin-bottom: 18px; }
 .legend i { width: 14px; height: 14px; border-radius: 4px; display: inline-block; }
 .legend .l-yes { background: var(--yes-bg); box-shadow: inset 0 0 0 1.5px var(--yes); }
 .legend .l-maybe { background: var(--maybe-bg); box-shadow: inset 0 0 0 1.5px var(--maybe); }
+.legend .l-no { background: var(--danger-bg); box-shadow: inset 0 0 0 1.5px var(--danger); }
 .legend .l-none { background: repeating-linear-gradient(135deg, #fff 0 3px, #e3e7ef 3px 6px); box-shadow: inset 0 0 0 1px var(--line); }
 
 /* ---------- Deltager ---------- */
@@ -399,7 +400,7 @@ details.edit[open] > summary { margin-bottom: 18px; }
 .seg button:hover { background: #fff; color: var(--ink); }
 .seg button[aria-pressed=true][data-v=yes] { background: var(--yes); color: #fff; }
 .seg button[aria-pressed=true][data-v=maybe] { background: #e6b54a; color: #3b2600; }
-.seg button[aria-pressed=true][data-v=no] { background: #fff; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink-3); }
+.seg button[aria-pressed=true][data-v=no] { background: var(--danger); color: #fff; }
 .seg button { white-space: nowrap; }
 @media (max-width: 560px) {
   .answers li { grid-template-columns: 1fr; }

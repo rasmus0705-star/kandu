@@ -3,15 +3,15 @@
    og bruger kun den gemte kopi, når der ikke er forbindelse.
    Kald til Supabase og andre domæner røres ikke.
    Hæv VERSION, når filerne i SHELL ændres væsentligt. */
-const VERSION = 'kandu-v14';
+const VERSION = 'kandu-v15';
 const SHELL = [
   './index.html',
-  './css/kandu.css?v=14',
-  './js/kandu.js?v=14',
-  './js/app.js?v=14',
-  './config.js?v=14',
+  './css/kandu.css?v=15',
+  './js/kandu.js?v=15',
+  './js/app.js?v=15',
+  './config.js?v=15',
   './favicon.svg',
-  './manifest.webmanifest?v=14',
+  './manifest.webmanifest?v=15',
   './icons/icon-192.png',
 ];
 
